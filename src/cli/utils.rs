@@ -3,8 +3,8 @@
 use std::process::exit;
 
 use crate::{
-    daemon::is_daemon_running,
     macros::{red, yellow},
+    runtime::socket,
     types::JobStatus,
 };
 
@@ -91,7 +91,7 @@ pub(super) fn exit_with_error(error: &str) -> ! {
 
 /// Terminate with a warning when the daemon is not running.
 pub(super) fn require_daemon() {
-    if !is_daemon_running() {
+    if !socket::occupied() {
         eprintln!("{}", yellow!("Daemon is not running."));
         exit(1);
     }

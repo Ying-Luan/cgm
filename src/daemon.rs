@@ -9,4 +9,3 @@ mod scheduler;
 mod server;
 
 pub(crate) use process::start_daemon;
-pub(crate) use server::is_daemon_running;

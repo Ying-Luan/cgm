@@ -10,7 +10,7 @@ use std::{
 use nix::unistd::Uid;
 
 use crate::{
-    runtime::{connection_uid, socket},
+    runtime::{Access, connection_uid, socket},
     types::{
         DaemonInfo, DeleteTarget, Envelope, GpuInfo, GpuSelection, JobInfo, JobPrintInfo,
         JobRequest, Request, RerunContext, Response,
@@ -32,17 +32,11 @@ fn send_request(request: Request) -> Result<Response, String> {
     let json = serde_json::to_string(&envelope)
         .map_err(|error| format!("Failed to serialize request: {error}"))?;
 
-    // Root may manage a personal daemon with Stop.
-    // All other business requests still require a trusted daemon owner.
-    let mut stream = if matches!(envelope.payload, Request::Status)
-        || (matches!(envelope.payload, Request::Stop { .. }) && Uid::effective().is_root())
-    {
-        socket::connect_status()
-    } else {
-        socket::connect()
-    }
-    .map_err(|error| format!("Failed to connect to daemon: {error}"))?;
+    let mut stream =
+        socket::connect().map_err(|error| format!("Failed to connect to daemon: {error}"))?;
     let owner = connection_uid(&stream).map_err(|error| error.to_string())?;
+    let access = Access::new(&envelope.payload, owner, Uid::effective());
+    access.authorize()?;
     stream
         .set_read_timeout(Some(Duration::from_secs(
             if matches!(
@@ -67,14 +61,7 @@ fn send_request(request: Request) -> Result<Response, String> {
     stream
         .read_to_string(&mut buffer)
         .map_err(|error| format!("Failed to receive response: {error}"))?;
-    let response = Envelope::<Response>::parse(&buffer)?;
-    if let Response::Status { daemon, .. } = &response
-        && daemon.owner_uid != owner.as_raw()
-    {
-        return Err("Daemon status owner does not match socket credentials".into());
-    }
-
-    Ok(response)
+    Envelope::<Response>::parse(&buffer)
 }
 
 /// Request authorized shutdown and wait for the executor's cleanup acknowledgement.

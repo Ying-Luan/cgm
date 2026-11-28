@@ -4,7 +4,7 @@ mod identity;
 mod paths;
 pub(crate) mod socket;
 
-pub(crate) use identity::{authorize, connection_uid};
+pub(crate) use identity::{Access, connection_uid};
 pub(crate) use paths::RuntimePaths;
 
 use std::{
@@ -27,7 +27,7 @@ pub(crate) struct Runtime {
     /// Explicit mode, never inferred from account names.
     pub(crate) mode: DaemonMode,
     /// Effective owner UID.
-    pub(crate) owner_uid: u32,
+    pub(crate) owner_uid: Uid,
     /// Resolved owner account name.
     pub(crate) owner_name: String,
     /// Executable path captured before daemonization.
@@ -53,7 +53,7 @@ impl Runtime {
             .ok_or_else(|| "Current user not found".to_string())?;
         Ok(Self {
             mode,
-            owner_uid: uid.as_raw(),
+            owner_uid: uid,
             owner_name: owner.name,
             executable: std::env::current_exe().map_err(|error| error.to_string())?,
             paths: RuntimePaths::select(mode == DaemonMode::User)?,
@@ -117,7 +117,7 @@ impl Runtime {
         DaemonInfo {
             state,
             mode: self.mode,
-            owner_uid: self.owner_uid,
+            owner_uid: self.owner_uid.as_raw(),
             owner_name: self.owner_name.clone(),
             pid: std::process::id(),
             version: APP_VERSION.into(),

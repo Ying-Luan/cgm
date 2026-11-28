@@ -24,103 +24,151 @@ pub(crate) fn connection_uid(stream: &UnixStream) -> io::Result<Uid> {
         .map_err(io::Error::from)
 }
 
-/// Check whether a daemon owner is trusted by the caller.
-///
-/// # Arguments
-///
-/// * `owner` - Kernel-reported daemon UID.
-/// * `caller` - Effective client UID.
-///
-/// # Returns
-///
-/// Whether the owner is root or has the same UID as the caller.
-pub(super) fn trusted_owner(owner: Uid, caller: Uid) -> bool {
-    owner.is_root() || owner == caller
+/// Request-level permission category.
+enum Action {
+    /// Read basic daemon status.
+    ReadStatus,
+    /// Administer the daemon and its job records.
+    Manage,
+    /// Use daemon business operations.
+    Use,
 }
 
-/// Authenticate the kernel-provided caller UID.
-///
-/// # Arguments
-///
-/// * `req` - Decoded request.
-/// * `caller` - Kernel-reported caller UID.
-/// * `owner` - Effective daemon owner UID.
-///
-/// # Returns
-///
-/// Success for an authorized caller. Basic status bypasses daemon
-/// ownership checks; job-level permission checks remain with handlers.
-pub(crate) fn authorize(req: &Request, caller: Uid, owner: Uid) -> Result<(), String> {
-    // Basic status is readable across daemon owners.
-    if matches!(req, Request::Status) {
-        return Ok(());
+impl From<&Request> for Action {
+    fn from(request: &Request) -> Self {
+        match request {
+            Request::Status => Self::ReadStatus,
+            Request::Stop { .. } | Request::Delete { .. } => Self::Manage,
+            Request::Submit { .. }
+            | Request::Rerun { .. }
+            | Request::Cancel { .. }
+            | Request::List { .. }
+            | Request::Info { .. }
+            | Request::Log { .. } => Self::Use,
+        }
     }
-    if !owner.is_root() && caller != owner && !caller.is_root() {
-        return Err("Permission denied: personal daemon belongs to another user".to_string());
-    }
-    if matches!(req, Request::Stop { .. } | Request::Delete { .. })
-        && caller != owner
-        && !caller.is_root()
-    {
-        return Err("Permission denied: daemon owner required".to_string());
+}
+
+/// Request action and connection identities used for authorization.
+pub(crate) struct Access {
+    /// Permission category for this request.
+    action: Action,
+    /// Daemon UID.
+    daemon: Uid,
+    /// Client UID.
+    caller: Uid,
+}
+
+impl Access {
+    /// Create a new access context.
+    ///
+    /// # Arguments
+    ///
+    /// * `request` - Request to classify.
+    /// * `daemon` - Effective UID of the daemon.
+    /// * `caller` - Effective UID of the client.
+    ///
+    /// # Returns
+    ///
+    /// An access context for the request and connection identities.
+    pub(crate) fn new(request: &Request, daemon: Uid, caller: Uid) -> Self {
+        Self {
+            action: Action::from(request),
+            daemon,
+            caller,
+        }
     }
 
-    Ok(())
+    /// Get the client UID.
+    ///
+    /// # Returns
+    ///
+    /// The effective UID of the client.
+    pub(crate) fn caller(&self) -> Uid {
+        self.caller
+    }
+
+    /// Check request-level access; job-level checks remain with handlers.
+    ///
+    /// # Returns
+    ///
+    /// Whether the request is authorized, or a permission error.
+    pub(crate) fn authorize(&self) -> Result<(), String> {
+        let allowed = match self.action {
+            Action::ReadStatus => true,
+            Action::Manage => self.caller.is_root() || self.daemon == self.caller,
+            Action::Use => self.daemon.is_root() || self.daemon == self.caller,
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err("Permission denied".to_string())
+        }
+    }
+
+    /// Whether the caller may read private daemon status.
+    ///
+    /// # Returns
+    ///
+    /// Whether the caller may read private status.
+    pub(crate) fn can_read_private_status(&self) -> bool {
+        self.daemon.is_root() || self.caller == self.daemon || self.caller.is_root()
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::types::DeleteTarget;
-
     use super::*;
 
     #[test]
-    fn basic_status_does_not_require_a_caller_account() {
-        authorize(
-            &Request::Status,
-            Uid::from_raw(u32::MAX - 1),
-            Uid::from_raw(12345),
-        )
-        .unwrap();
+    fn connection_uid_is_kernel_supplied() {
+        let (a, b) = UnixStream::pair().unwrap();
+        assert_eq!(connection_uid(&a).unwrap(), Uid::effective());
+        assert_eq!(connection_uid(&b).unwrap(), Uid::effective());
     }
 
     #[test]
-    fn foreign_business_requests_are_still_rejected() {
-        let result = authorize(
-            &Request::List {
-                limit: None,
-                name: None,
-            },
-            Uid::from_raw(12346),
-            Uid::from_raw(12345),
-        );
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn root_can_request_personal_daemon_shutdown() {
-        authorize(
-            &Request::Stop { force: false },
-            Uid::from_raw(0),
-            Uid::from_raw(12345),
-        )
-        .unwrap();
-    }
-
-    #[test]
-    fn system_daemon_requires_root_for_administration() {
+    fn request_access_matrix() {
+        let root = Uid::from_raw(0);
+        let owner = Uid::from_raw(1000);
         let other = Uid::from_raw(1001);
-        let system = Uid::from_raw(0);
-        assert!(authorize(&Request::Stop { force: false }, other, system).is_err());
-        assert!(
-            authorize(
-                &Request::Delete {
-                    target: DeleteTarget::AllTerminated
-                },
-                other,
-                system
-            )
-            .is_err()
-        );
+        // (daemon, caller, status, manage, business)
+        let cases = [
+            (root, root, true, true, true),     // system: root
+            (root, other, true, false, true),   // system: user
+            (owner, owner, true, true, true),   // personal: owner
+            (owner, root, true, true, false),   // personal: root
+            (owner, other, true, false, false), // personal: other user
+        ];
+        for (daemon, caller, status, manage, business) in cases {
+            let requests = [
+                (Request::Status, status),
+                (Request::Stop { force: false }, manage),
+                (
+                    Request::List {
+                        limit: None,
+                        name: None,
+                    },
+                    business,
+                ),
+            ];
+            for (request, allowed) in requests {
+                assert_eq!(
+                    Access::new(&request, daemon, caller).authorize().is_ok(),
+                    allowed
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn private_status_access() {
+        let root = Uid::from_raw(0);
+        let owner = Uid::from_raw(1000);
+        let other = Uid::from_raw(1001);
+        assert!(Access::new(&Request::Status, owner, root).can_read_private_status());
+        assert!(!Access::new(&Request::Status, owner, other).can_read_private_status());
+        assert!(Access::new(&Request::Status, owner, owner).can_read_private_status());
+        assert!(Access::new(&Request::Status, root, other).can_read_private_status());
     }
 }
