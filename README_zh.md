@@ -23,10 +23,13 @@
 
 * 多用户共享 GPU 资源，自动排队调度
 * 自动分配空闲 GPU 并设置 `CUDA_VISIBLE_DEVICES`
-* 提交时快照环境变量，兼容 conda、venv 等虚拟环境
-* 支持分离模式，提交后关闭终端不影响执行
-* 完整的任务生命周期管理（提交、取消、删除、查看日志）
 * 自动检测外部 GPU 占用，避免资源冲突
+* 保存提交时的环境变量和工作目录，兼容 conda、venv 等环境
+* 任务生命周期管理：提交、取消、删除和查看日志
+* 支持个人和系统守护进程模式
+* 支持任务依赖
+* 支持零 GPU 任务
+* 支持持久化配置默认值
 
 ## 项目结构
 
@@ -164,13 +167,16 @@ sudo chmod +x /usr/local/bin/cgm
 常用命令速查：
 
 ```bash
-cgm start --user
-cgm config set submit.detach true        # 设置持久默认值
-cgm submit -g 1 -- python main.py        # 提交任务
-cgm rerun 1 -c e,d                       # 使用当前环境变量和工作目录重新运行任务
-cgm list                                 # 列出任务
-cgm log 1                                # 查看日志
-cgm cancel 1                             # 取消任务
+cgm start --user                                # 启动守护进程
+cgm config set submit.detach true               # 设置持久默认值
+cgm submit --name train -g 1 -- python main.py  # 提交任务
+cgm rerun 1 -c e,d                              # 使用当前环境变量和工作目录重新运行任务
+cgm status                                      # 查看守护进程和 GPU 状态
+cgm list                                        # 列出任务
+cgm info 1                                      # 查看任务详情
+cgm log 1                                       # 查看日志
+cgm cancel 1                                    # 取消任务
+cgm stop                                        # 停止守护进程
 ```
 
 ### 守护进程日志

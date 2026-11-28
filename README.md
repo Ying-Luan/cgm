@@ -23,10 +23,13 @@ A lightweight GPU job scheduler
 
 * Multi-user GPU resource sharing with automatic queuing and scheduling
 * Automatic allocation of idle GPUs and `CUDA_VISIBLE_DEVICES` setup
-* Environment snapshot at submission time, compatible with conda, venv, etc.
-* Detached mode: closing the terminal after submission does not affect execution
-* Complete job lifecycle management (submit, cancel, delete, view logs)
 * Automatic detection of external GPU usage to avoid resource conflicts
+* Environment and working directory snapshots, compatible with conda, venv, etc.
+* Job lifecycle management: submit, cancel, delete, and view logs
+* Personal and system daemon modes
+* Job dependencies
+* Jobs without GPU allocation
+* Persistent configuration defaults
 
 ## Project Structure
 
@@ -164,13 +167,16 @@ Full command documentation see [USAGE.md](USAGE.md)
 Quick Reference for Common Commands:
 
 ```bash
-cgm start --user
-cgm config set submit.detach true        # Set a persistent default
-cgm submit -g 1 -- python main.py        # Submit job
-cgm rerun 1 -c e,d                       # Rerun with current environment and directory
-cgm list                                 # List jobs
-cgm log 1                                # View log
-cgm cancel 1                             # Cancel job
+cgm start --user                                # Start the daemon
+cgm config set submit.detach true               # Set a persistent default
+cgm submit --name train -g 1 -- python main.py  # Submit job
+cgm rerun 1 -c e,d                              # Rerun with current environment and working directory
+cgm status                                      # View daemon and GPU status
+cgm list                                        # List jobs
+cgm info 1                                      # View job details
+cgm log 1                                       # View log
+cgm cancel 1                                    # Cancel job
+cgm stop                                        # Stop the daemon
 ```
 
 ### Daemon Logs
