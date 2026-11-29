@@ -246,6 +246,7 @@ pub(crate) fn show_job_info(job: &JobInfo, show_env: bool) {
         }
     }
     println!("{:<24}{}", "Log Path:", job.log_path);
+    println!("{:<24}{}", "TTY:", job.tty);
     println!("{:<24}{}", "Working Directory:", job.cwd);
     println!(
         "{:<24}{}",

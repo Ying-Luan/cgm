@@ -21,6 +21,7 @@ const JOB_COLUMNS: &[(&str, u32)] = &[
     ("required_gpus", 0),
     ("envs", 0),
     ("log_path", 0),
+    ("tty", 2),
     ("cwd", 0),
     ("remaining_dependencies", 0),
     ("start_time", 0),
@@ -177,6 +178,34 @@ CREATE TABLE job_dependencies (
     CHECK (job_id != depends_on)
 );";
 
+    /// Schema shipped in cgm protocol v1.
+    const V1_SCHEMA: &str = "
+CREATE TABLE jobs (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    status TEXT NOT NULL CHECK (status IN ('unknown', 'blocked', 'pending', 'running', 'completed', 'failed', 'cancelled')),
+    uid INTEGER NOT NULL,
+    username TEXT NOT NULL,
+    command TEXT NOT NULL,
+    allowed_gpus TEXT NOT NULL,
+    allocated_gpus TEXT,
+    required_gpus INTEGER NOT NULL,
+    envs TEXT NOT NULL,
+    log_path TEXT NOT NULL,
+    cwd TEXT NOT NULL,
+    remaining_dependencies INTEGER NOT NULL DEFAULT 0,
+    start_time INTEGER,
+    end_time INTEGER
+);
+CREATE TABLE job_dependencies (
+    job_id INTEGER NOT NULL,
+    depends_on INTEGER NOT NULL,
+    PRIMARY KEY (job_id, depends_on),
+    FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+    FOREIGN KEY (depends_on) REFERENCES jobs(id) ON DELETE NO ACTION,
+    CHECK (job_id != depends_on)
+);";
+
     #[test]
     fn creates_current_schema() {
         let unique = SystemTime::now()
@@ -203,57 +232,67 @@ CREATE TABLE job_dependencies (
     }
 
     #[test]
-    fn migrates_v020_and_preserves_jobs_and_dependencies() {
-        let mut conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(V0_SCHEMA).unwrap();
-        let second: String = conn
-            .query_row(
-                "SELECT name FROM pragma_table_info('jobs') WHERE cid = 1",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(second, "status");
-        conn.execute_batch(
+    fn migrates_published_schemas_and_preserves_jobs_and_dependencies() {
+        for (version, schema) in [(0, V0_SCHEMA), (1, V1_SCHEMA)] {
+            let mut conn = Connection::open_in_memory().unwrap();
+            conn.execute_batch(schema).unwrap();
+            conn.pragma_update(None, "user_version", version).unwrap();
+            conn.execute_batch(
             "INSERT INTO jobs (id, status, uid, username, command, allowed_gpus, required_gpus, envs, log_path, cwd)
              VALUES (1, 'completed', 1000, 'alice', '[\"one\"]', '\"All\"', 1, '{}', '/tmp/one.log', '/tmp'),
                     (2, 'blocked', 1000, 'alice', '[\"two\"]', '\"All\"', 1, '{}', '/tmp/two.log', '/tmp');
              INSERT INTO job_dependencies VALUES (2, 1);",
-        ).unwrap();
-        conn.pragma_update(None, "foreign_keys", true).unwrap();
-        prepare_db(&mut conn).unwrap();
-        conn.pragma_update(None, "foreign_keys", true).unwrap();
-        let second: String = conn
-            .query_row(
-                "SELECT name FROM pragma_table_info('jobs') WHERE cid = 1",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(second, "name");
-        let columns: Vec<&str> = JOB_COLUMNS
-            .iter()
-            .filter(|(_, since)| *since <= SCHEMA_VERSION)
-            .map(|(name, _)| *name)
-            .collect();
-        check_schema(&conn, &columns).unwrap();
-        let row: (Option<String>, u32, String) = conn
-            .query_row(
-                "SELECT name, uid, log_path FROM jobs WHERE id = 1",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-            )
-            .unwrap();
-        assert_eq!(row, (None, 1000, "/tmp/one.log".into()));
-        let count: u32 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM job_dependencies WHERE job_id = 2 AND depends_on = 1",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(count, 1);
-        prepare_db(&mut conn).unwrap();
+            ).unwrap();
+            if version == 1 {
+                conn.execute("UPDATE jobs SET name = 'test' WHERE id = 1", [])
+                    .unwrap();
+            }
+            conn.pragma_update(None, "foreign_keys", true).unwrap();
+            prepare_db(&mut conn).unwrap();
+            conn.pragma_update(None, "foreign_keys", true).unwrap();
+
+            let columns: Vec<&str> = JOB_COLUMNS
+                .iter()
+                .filter(|(_, since)| *since <= SCHEMA_VERSION)
+                .map(|(name, _)| *name)
+                .collect();
+            check_schema(&conn, &columns).unwrap();
+            let migrated_version: u32 = conn
+                .pragma_query_value(None, "user_version", |row| row.get(0))
+                .unwrap();
+            assert_eq!(migrated_version, SCHEMA_VERSION);
+            let name: Option<String> = conn
+                .query_row("SELECT name FROM jobs WHERE id = 1", [], |row| row.get(0))
+                .unwrap();
+            if version == 1 {
+                assert_eq!(name.as_deref(), Some("test"));
+            } else {
+                assert_eq!(name, None);
+            }
+            let row: (u32, String, bool) = conn
+                .query_row(
+                    "SELECT uid, log_path, tty FROM jobs WHERE id = 1",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )
+                .unwrap();
+            assert_eq!(row, (1000, "/tmp/one.log".into(), false));
+            let tty_count: u32 = conn
+                .query_row("SELECT COUNT(*) FROM jobs WHERE tty != 0", [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            assert_eq!(tty_count, 0);
+            let count: u32 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM job_dependencies WHERE job_id = 2 AND depends_on = 1",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(count, 1);
+            prepare_db(&mut conn).unwrap();
+        }
     }
 
     #[test]

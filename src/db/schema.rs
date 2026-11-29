@@ -36,10 +36,11 @@ pub(super) fn create_tables(
             required_gpus          INTEGER NOT NULL,
             envs                   TEXT    NOT NULL,  -- JSON object, e.g. {{\"KEY\":\"value\"}}
             log_path               TEXT    NOT NULL,
+            tty                    INTEGER NOT NULL DEFAULT 0 CHECK (tty IN (0, 1)),
             cwd                    TEXT    NOT NULL,
             remaining_dependencies INTEGER NOT NULL DEFAULT 0,
-            start_time    INTEGER,
-            end_time      INTEGER
+            start_time             INTEGER,
+            end_time               INTEGER
         );
         "
     ))?;

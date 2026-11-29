@@ -75,6 +75,7 @@ cgm submit [OPTIONS] -- <COMMAND>
 | `--log <PATH>` | `-l <PATH>` | ` ` | Log file path | ` ` |
 | `--name <NAME>` | ` ` | ` ` | Optional job name | ` ` |
 | `--require-gpus <N>` | `-g <N>` | `1` | Number of GPUs to request; `0` requests none | `submit.required_gpus` |
+| `--tty[=true\|false]` | `-t` | `false` | Use a pseudo-terminal for stdout and stderr | `submit.tty` |
 
 ### Examples
 
@@ -121,6 +122,7 @@ cgm rerun <JOB_ID> [OPTIONS]
 | `--log <PATH>` | `-l <PATH>` | ` ` | Set the new job's log path | ` ` |
 | `--name <NAME>` | ` ` | ` ` | Override the source job's name | ` ` |
 | `--require-gpus <N>` | `-g <N>` | ` ` | Override the number of GPUs for the new job; `0` requests none | ` ` |
+| `--tty[=true\|false]` | `-t` | ` ` | Override pseudo-terminal use | ` ` |
 
 A rerun keeps the source job's allowed GPU IDs but does not inherit its dependencies.
 

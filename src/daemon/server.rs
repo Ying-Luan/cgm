@@ -246,19 +246,21 @@ impl<'a> Handle<'a> {
             Request::Rerun {
                 id,
                 name,
-                context,
                 allowed_gpus,
-                dependencies,
                 required_gpus,
+                context,
                 log_path,
+                tty,
+                dependencies,
             } => self.handle_rerun(
                 id,
                 name,
-                context,
                 allowed_gpus,
-                dependencies,
                 required_gpus,
+                context,
                 log_path,
+                tty,
+                dependencies,
             ),
             Request::Cancel { ids, force } => self.handle_cancel(ids, force),
             Request::Delete { target } => self.handle_delete(target),
@@ -311,11 +313,12 @@ impl<'a> Handle<'a> {
     ///
     /// * `id` - Source job ID
     /// * `name` - Optional job name override
-    /// * `context` - Current terminal values overriding the saved context
     /// * `allowed_gpus` - Optional allowed GPU ID override
-    /// * `dependencies` - Optional dependency override
     /// * `required_gpus` - Optional GPU count override
+    /// * `context` - Current terminal values overriding the saved context
     /// * `log_path` - Optional log path override
+    /// * `tty` - Optional pseudo-terminal override
+    /// * `dependencies` - Optional dependency override
     ///
     /// # Returns
     ///
@@ -324,11 +327,12 @@ impl<'a> Handle<'a> {
         &self,
         id: usize,
         name: Option<String>,
-        context: RerunContext,
         allowed_gpus: Option<GpuSelection>,
-        dependencies: Option<Vec<usize>>,
         required_gpus: Option<usize>,
+        context: RerunContext,
         log_path: Option<String>,
+        tty: Option<bool>,
+        dependencies: Option<Vec<usize>>,
     ) -> Response {
         let job = match self.get_job_with_permission(id) {
             Ok(job) => job,
@@ -342,14 +346,15 @@ impl<'a> Handle<'a> {
         }
 
         let request = JobRequest {
-            allowed_gpus: allowed_gpus.unwrap_or(job.allowed_gpus),
+            name: name.or(job.name),
             command: job.command,
-            dependencies: dependencies.unwrap_or_default(),
+            allowed_gpus: allowed_gpus.unwrap_or(job.allowed_gpus),
             required_gpus: required_gpus.unwrap_or(job.required_gpus),
             envs: context.envs.unwrap_or(job.envs),
             log_path,
-            name: name.or(job.name),
+            tty: tty.unwrap_or(job.tty),
             cwd: context.cwd.unwrap_or(job.cwd),
+            dependencies: dependencies.unwrap_or_default(),
         };
 
         match self.create_job(request) {
@@ -718,11 +723,11 @@ impl<'a> Handle<'a> {
                 command: j.command,
                 allowed_gpus: j.allowed_gpus,
                 allocated_gpus: j.allocated_gpus,
-                dependencies: dependencies.get(&j.id).cloned().unwrap_or_default(),
                 required_gpus: j.required_gpus,
                 remaining_dependencies: j.remaining_dependencies,
                 start_time: j.start_time,
                 end_time: j.end_time,
+                dependencies: dependencies.get(&j.id).cloned().unwrap_or_default(),
             })
             .collect();
 

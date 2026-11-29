@@ -5,6 +5,7 @@
 use std::{
     collections::HashMap,
     fs::File,
+    io,
     os::unix::process::CommandExt,
     process::Command,
     sync::{
@@ -18,6 +19,7 @@ use std::{
 
 use nix::{
     errno::Errno,
+    pty::{Winsize, openpty},
     sys::signal::{self, Signal},
     unistd::{Pid, Uid, User},
 };
@@ -43,16 +45,21 @@ const GRACE: Duration = Duration::from_secs(5);
 ///
 /// * `job` - Job to execute
 /// * `gpus` - GPUs allocated to the job, passed via `CUDA_VISIBLE_DEVICES` environment variable
+/// * `slave` - Optional pseudo-terminal output handle
 ///
 /// # Returns
 ///
-/// Subprocess handle, can wait via `child.wait()`.
-fn execute_job(job: &Job, gpus: &[usize]) -> std::io::Result<std::process::Child> {
+/// Subprocess handle and the opened log file.
+fn execute_job(
+    job: &Job,
+    gpus: &[usize],
+    slave: Option<File>,
+) -> io::Result<(std::process::Child, File)> {
     let user = User::from_uid(job.uid)
-        .map_err(std::io::Error::from)?
+        .map_err(io::Error::from)?
         .ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::NotFound,
+            io::Error::new(
+                io::ErrorKind::NotFound,
                 format!("Job owner UID {} not found", job.uid),
             )
         })?;
@@ -61,7 +68,11 @@ fn execute_job(job: &Job, gpus: &[usize]) -> std::io::Result<std::process::Child
         .create(true)
         .append(true)
         .open(&job.log_path)?;
-    let err_file = log_file.try_clone()?;
+    let stdout = match slave {
+        Some(slave) => slave,
+        None => log_file.try_clone()?,
+    };
+    let stderr = stdout.try_clone()?;
 
     let assigned_gpus = gpus
         .iter()
@@ -80,8 +91,8 @@ fn execute_job(job: &Job, gpus: &[usize]) -> std::io::Result<std::process::Child
                 .filter(|(key, _)| *key != "CUDA_VISIBLE_DEVICES"),
         )
         .env("CUDA_VISIBLE_DEVICES", assigned_gpus)
-        .stdout(log_file)
-        .stderr(err_file)
+        .stdout(stdout)
+        .stderr(stderr)
         .process_group(0);
 
     cmd.uid(user.uid.as_raw()).gid(user.gid.as_raw());
@@ -93,13 +104,13 @@ fn execute_job(job: &Job, gpus: &[usize]) -> std::io::Result<std::process::Child
             let mut empty = std::mem::zeroed::<nix::libc::sigset_t>();
             nix::libc::sigemptyset(&mut empty);
             if nix::libc::sigprocmask(nix::libc::SIG_SETMASK, &empty, std::ptr::null_mut()) != 0 {
-                return Err(std::io::Error::last_os_error());
+                return Err(io::Error::last_os_error());
             }
             Ok(())
         });
     }
 
-    cmd.spawn()
+    Ok((cmd.spawn()?, log_file))
 }
 
 /// A running task and its blocking wait thread.
@@ -235,8 +246,25 @@ fn launch_job(
     let worker = thread::Builder::new()
         .name(format!("cgm-job-{id}"))
         .spawn(move || {
-            let success = match execute_job(&job, &worker_gpus) {
-                Ok(mut child) => {
+            let pty = if job.tty {
+                openpty(
+                    Some(&Winsize {
+                        ws_row: 24,
+                        ws_col: 80,
+                        ws_xpixel: 0,
+                        ws_ypixel: 0,
+                    }),
+                    None,
+                )
+                .map(|pty| (Some(File::from(pty.master)), Some(File::from(pty.slave))))
+                .map_err(io::Error::from)
+            } else {
+                Ok((None, None))
+            };
+            let success = match pty.and_then(|(master, slave)| {
+                execute_job(&job, &worker_gpus, slave).map(|(child, log)| (child, log, master))
+            }) {
+                Ok((mut child, mut log, master)) => {
                     *worker_pid.lock().unwrap() = Some(child.id());
                     // Record subprocess PID for subsequent monitoring and management
                     worker_gpu_pool
@@ -244,7 +272,19 @@ fn launch_job(
                         .unwrap()
                         .update_pid_batch(&worker_gpus, child.id());
 
-                    child.wait().is_ok_and(|status| status.success())
+                    let log_result = master.map_or(Ok(()), |mut master| {
+                        match io::copy(&mut master, &mut log) {
+                            Ok(_) => Ok(()),
+                            // Linux PTYs report EIO when the slave closes.
+                            Err(error) if error.raw_os_error() == Some(nix::libc::EIO) => Ok(()),
+                            Err(error) => Err(error),
+                        }
+                    });
+                    if let Err(error) = &log_result {
+                        eprintln!("Failed to write job {id} PTY output: {error}");
+                    }
+                    let waited = child.wait();
+                    log_result.is_ok() && waited.is_ok_and(|status| status.success())
                 }
                 Err(error) => {
                     eprintln!("Failed to start job {id}: {error}");

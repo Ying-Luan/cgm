@@ -65,6 +65,8 @@ pub(crate) struct SubmitConfig {
     pub(crate) detach: Option<bool>,
     /// Number of GPUs requested by a job.
     pub(crate) required_gpus: Option<usize>,
+    /// Whether job output uses a pseudo-terminal.
+    pub(crate) tty: Option<bool>,
 }
 
 impl Config {
@@ -146,6 +148,9 @@ impl Config {
                     source,
                 };
             }
+            if let Some(tty) = submit.tty {
+                effective.submit.tty = WithSource { value: tty, source };
+            }
         }
 
         Ok(())
@@ -172,6 +177,7 @@ impl From<&EffectiveConfig> for Config {
                 allow_gpus: Some(effective.submit.allow_gpus.value.to_string()),
                 detach: Some(effective.submit.detach.value),
                 required_gpus: Some(effective.submit.required_gpus.value),
+                tty: Some(effective.submit.tty.value),
             }),
         }
     }
@@ -294,6 +300,8 @@ pub(crate) struct EffectiveSubmitConfig {
     pub(crate) detach: WithSource<bool>,
     /// Number of GPUs requested by a job.
     pub(crate) required_gpus: WithSource<usize>,
+    /// Whether job output uses a pseudo-terminal.
+    pub(crate) tty: WithSource<bool>,
 }
 
 impl Default for EffectiveConfig {
@@ -316,6 +324,7 @@ impl Default for EffectiveConfig {
                 allow_gpus: WithSource::builtin(GpuSelection::All),
                 detach: WithSource::builtin(false),
                 required_gpus: WithSource::builtin(1),
+                tty: WithSource::builtin(false),
             },
         }
     }

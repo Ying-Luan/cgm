@@ -101,6 +101,9 @@ mod tests {
         fs::write(&path, "[submit]\ndetatch = true\n").unwrap();
         assert!(read_config(&path).err().unwrap().contains("unknown field"));
 
+        fs::write(&path, "[submit]\ntty = \"true\"\n").unwrap();
+        assert!(read_config(&path).is_err());
+
         fs::write(&path, "[start]\ninterval = 0\n").unwrap();
         assert!(
             read_config(&path)

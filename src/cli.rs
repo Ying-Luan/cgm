@@ -167,6 +167,16 @@ enum Commands {
             help = "Number of GPUs to request; 0 requests none, defaults to config or 1"
         )]
         require_gpus: Option<usize>,
+        /// Use a pseudo-terminal for task output
+        #[arg(
+            short,
+            long,
+            num_args = 0..=1,
+            require_equals = true,
+            default_missing_value = "true",
+            help = "Use a pseudo-terminal for task output"
+        )]
+        tty: Option<bool>,
         /// Command to execute
         #[arg(last = true, required = true, help = "Command to execute")]
         command: Vec<String>,
@@ -240,6 +250,16 @@ enum Commands {
         /// Override number of GPUs
         #[arg(short = 'g', long, help = "Override number of GPUs; 0 requests none")]
         require_gpus: Option<usize>,
+        /// Override pseudo-terminal use
+        #[arg(
+            short,
+            long,
+            num_args = 0..=1,
+            require_equals = true,
+            default_missing_value = "true",
+            help = "Override pseudo-terminal use; defaults to source job"
+        )]
+        tty: Option<bool>,
     },
     /// Cancel job
     Cancel {
@@ -402,6 +422,7 @@ pub(crate) fn run() {
             name,
             print_id,
             require_gpus,
+            tty,
         } => submit::run(
             allow_gpus,
             command,
@@ -412,6 +433,7 @@ pub(crate) fn run() {
             name,
             print_id,
             require_gpus,
+            tty,
         ),
         Commands::Rerun {
             id,
@@ -424,6 +446,7 @@ pub(crate) fn run() {
             name,
             print_id,
             require_gpus,
+            tty,
         } => rerun::run(
             id,
             allow_gpus,
@@ -435,6 +458,7 @@ pub(crate) fn run() {
             name,
             print_id,
             require_gpus,
+            tty,
         ),
         Commands::Cancel { ids, force } => cancel::run(ids, force),
         Commands::Delete { ids, all, status } => delete::run(ids, all, status),
@@ -457,6 +481,30 @@ mod tests {
     use clap::Parser;
 
     use super::{Cli, Commands, utils::MAX_JOB_NAME_LENGTH};
+
+    #[test]
+    fn tty_options_preserve_explicit_values() {
+        for (args, expected) in [
+            (vec!["cgm", "submit", "--", "true"], None),
+            (vec!["cgm", "submit", "-t", "--", "true"], Some(true)),
+            (
+                vec!["cgm", "submit", "--tty=false", "--", "true"],
+                Some(false),
+            ),
+        ] {
+            let cli = Cli::try_parse_from(args).unwrap();
+            assert!(matches!(cli.command, Commands::Submit { tty, .. } if tty == expected));
+        }
+        for (args, expected) in [
+            (vec!["cgm", "rerun", "1"], None),
+            (vec!["cgm", "rerun", "1", "--tty"], Some(true)),
+            (vec!["cgm", "rerun", "1", "--tty=false"], Some(false)),
+        ] {
+            let cli = Cli::try_parse_from(args).unwrap();
+            assert!(matches!(cli.command, Commands::Rerun { tty, .. } if tty == expected));
+        }
+        assert!(Cli::try_parse_from(["cgm", "rerun", "1", "--tty=invalid"]).is_err());
+    }
 
     #[test]
     fn job_names_are_normalized_and_validated_by_cli() {

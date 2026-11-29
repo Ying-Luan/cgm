@@ -26,6 +26,7 @@ use super::utils::{exit_with_error, require_daemon};
 /// * `name` - Optional job name
 /// * `print_id` - Print only the new job ID
 /// * `require_gpus` - Optional number of GPUs to request
+/// * `tty` - Whether to use a pseudo-terminal for output
 pub(super) fn run(
     allow_gpus: Option<GpuSelection>,
     command: Vec<String>,
@@ -36,10 +37,11 @@ pub(super) fn run(
     name: Option<String>,
     print_id: bool,
     require_gpus: Option<usize>,
+    tty: Option<bool>,
 ) {
     require_daemon();
 
-    let config = merge_config(allow_gpus, detach, follow, require_gpus)
+    let config = merge_config(allow_gpus, detach, follow, require_gpus, tty)
         .unwrap_or_else(|error| exit_with_error(&error));
     let dependencies = depends_on.unwrap_or_default();
 
@@ -53,18 +55,19 @@ pub(super) fn run(
     }
 
     let request = JobRequest {
-        allowed_gpus: config.allow_gpus.value,
+        name,
         command,
-        dependencies,
+        allowed_gpus: config.allow_gpus.value,
         required_gpus: config.required_gpus.value,
         envs: std::env::vars().collect(),
         log_path: log,
-        name,
+        tty: config.tty.value,
         cwd: std::env::current_dir()
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_else(|error| {
                 exit_with_error(&format!("Failed to read current directory: {error}"))
             }),
+        dependencies,
     };
 
     match submit_job(request) {
@@ -93,6 +96,7 @@ pub(super) fn run(
 /// * `detach` - Detach flag from CLI
 /// * `follow` - Follow flag from CLI
 /// * `require_gpus` - Optional number of GPUs from CLI
+/// * `tty` - Optional pseudo-terminal override
 ///
 /// # Returns
 ///
@@ -102,6 +106,7 @@ fn merge_config(
     detach: bool,
     follow: bool,
     require_gpus: Option<usize>,
+    tty: Option<bool>,
 ) -> Result<EffectiveSubmitConfig, String> {
     let mut config = load_effective()?;
     if let Some(allow_gpus) = allow_gpus {
@@ -114,6 +119,9 @@ fn merge_config(
     }
     if let Some(require_gpus) = require_gpus {
         config.submit.required_gpus.value = require_gpus;
+    }
+    if let Some(tty) = tty {
+        config.submit.tty.value = tty;
     }
     validate_effective(&config)?;
 

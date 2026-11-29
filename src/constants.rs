@@ -42,6 +42,6 @@ pub(crate) const MAX_CPU_JOBS: usize = 4;
 /// Application version.
 pub(crate) const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Version of the socket protocol.
-pub(crate) const PROTOCOL_VERSION: u32 = 1;
+pub(crate) const PROTOCOL_VERSION: u32 = 2;
 /// Current database schema version.
-pub(crate) const SCHEMA_VERSION: u32 = 1;
+pub(crate) const SCHEMA_VERSION: u32 = 2;

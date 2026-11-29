@@ -65,6 +65,7 @@ impl FromStr for CurrentFields {
 /// * `name` - Optional job name override
 /// * `print_id` - Print only the new job ID
 /// * `require_gpus` - Optional GPU count override
+/// * `tty` - Optional pseudo-terminal override
 pub(super) fn run(
     id: usize,
     allow_gpus: Option<GpuSelection>,
@@ -76,12 +77,17 @@ pub(super) fn run(
     name: Option<String>,
     print_id: bool,
     require_gpus: Option<usize>,
+    tty: Option<bool>,
 ) {
     require_daemon();
 
     let config = merge_config(detach, follow).unwrap_or_else(|error| exit_with_error(&error));
 
     let context = RerunContext {
+        envs: current
+            .as_ref()
+            .is_some_and(|fields| fields.env)
+            .then(|| std::env::vars().collect()),
         cwd: if current.as_ref().is_some_and(|fields| fields.dir) {
             Some(
                 std::env::current_dir()
@@ -93,12 +99,17 @@ pub(super) fn run(
         } else {
             None
         },
-        envs: current
-            .as_ref()
-            .is_some_and(|fields| fields.env)
-            .then(|| std::env::vars().collect()),
     };
-    match rerun_job(id, name, context, allow_gpus, depends_on, require_gpus, log) {
+    match rerun_job(
+        id,
+        name,
+        allow_gpus,
+        require_gpus,
+        context,
+        log,
+        tty,
+        depends_on,
+    ) {
         Ok(job) => {
             if print_id {
                 println!("{}", job.id);

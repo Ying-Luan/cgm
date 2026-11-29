@@ -149,8 +149,8 @@ impl DataBase {
         let envs_json = serde_json::to_string(&job.envs).map_err(|e| e.to_string())?;
         transaction
             .execute(
-                "INSERT INTO jobs (id, name, status, uid, username, command, allowed_gpus, allocated_gpus, required_gpus, envs, log_path, cwd, remaining_dependencies, start_time, end_time)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                "INSERT INTO jobs (id, name, status, uid, username, command, allowed_gpus, allocated_gpus, required_gpus, envs, log_path, tty, cwd, remaining_dependencies, start_time, end_time)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 job.id as i64,
                 job.name,
@@ -163,6 +163,7 @@ impl DataBase {
                 job.required_gpus as i64,
                 envs_json,
                 job.log_path,
+                job.tty,
                 job.cwd,
                 job.remaining_dependencies as i64,
                 job.start_time,
@@ -479,7 +480,7 @@ impl DataBase {
         params: P,
     ) -> rusqlite::Result<Vec<Job>> {
         let sql = format!(
-            "SELECT id, name, status, uid, username, command, allowed_gpus, allocated_gpus, required_gpus, envs, log_path, cwd, remaining_dependencies, start_time, end_time FROM jobs {}",
+            "SELECT id, name, status, uid, username, command, allowed_gpus, allocated_gpus, required_gpus, envs, log_path, tty, cwd, remaining_dependencies, start_time, end_time FROM jobs {}",
             condition
         );
         let mut stmt = self.conn.prepare(&sql)?;
@@ -504,10 +505,11 @@ impl DataBase {
             let envs: HashMap<String, String> =
                 serde_json::from_str(&envs_json).unwrap_or_default();
             let log_path: String = row.get(10)?;
-            let cwd: String = row.get(11)?;
-            let remaining_dependencies: i64 = row.get(12)?;
-            let start_time: Option<i64> = row.get(13)?;
-            let end_time: Option<i64> = row.get(14)?;
+            let tty: bool = row.get(11)?;
+            let cwd: String = row.get(12)?;
+            let remaining_dependencies: i64 = row.get(13)?;
+            let start_time: Option<i64> = row.get(14)?;
+            let end_time: Option<i64> = row.get(15)?;
 
             // Construct and return Job struct
             Ok(Job {
@@ -522,6 +524,7 @@ impl DataBase {
                 required_gpus: required_gpus_int as usize,
                 envs,
                 log_path,
+                tty,
                 cwd,
                 remaining_dependencies: remaining_dependencies as usize,
                 start_time,
@@ -569,6 +572,7 @@ mod tests {
             required_gpus: 1,
             envs: HashMap::new(),
             log_path: format!("/tmp/job-{}.log", id),
+            tty: false,
             cwd: "/tmp".to_string(),
             remaining_dependencies: 0,
             start_time: None,

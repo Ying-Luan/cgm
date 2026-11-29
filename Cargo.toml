@@ -28,6 +28,7 @@ nix = { version = "0.31.2", features = [
     "signal",
     "fs",
     "socket",
+    "term",
 ] }
 nvml-wrapper = "0.12.0"
 rusqlite = { version = "0.39.0", features = ["bundled"] }

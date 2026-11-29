@@ -45,11 +45,13 @@ enum ConfigKey {
     SubmitDetach,
     /// `submit.required_gpus`.
     SubmitRequiredGpus,
+    /// `submit.tty`.
+    SubmitTty,
 }
 
 impl ConfigKey {
     /// All known configuration keys in display order.
-    const ALL: [ConfigKey; 10] = [
+    const ALL: [ConfigKey; 11] = [
         ConfigKey::ListCommandLength,
         ConfigKey::ListLimit,
         ConfigKey::RerunDetach,
@@ -60,6 +62,7 @@ impl ConfigKey {
         ConfigKey::SubmitAllowGpus,
         ConfigKey::SubmitDetach,
         ConfigKey::SubmitRequiredGpus,
+        ConfigKey::SubmitTty,
     ];
 
     /// Get the section, field, and dotted key string of this key.
@@ -79,6 +82,7 @@ impl ConfigKey {
             Self::SubmitAllowGpus => ("submit", "allow_gpus", "submit.allow_gpus"),
             Self::SubmitDetach => ("submit", "detach", "submit.detach"),
             Self::SubmitRequiredGpus => ("submit", "required_gpus", "submit.required_gpus"),
+            Self::SubmitTty => ("submit", "tty", "submit.tty"),
         }
     }
 
@@ -114,7 +118,7 @@ impl ConfigKey {
                     .map_err(|_| format!("{}.{} is too large", section, field))?;
                 value(parsed)
             }
-            Self::RerunDetach | Self::SubmitDetach => {
+            Self::RerunDetach | Self::SubmitDetach | Self::SubmitTty => {
                 let parsed = raw_value
                     .parse::<bool>()
                     .map_err(|_| format!("{}.{} must be true or false", section, field))?;
@@ -164,6 +168,7 @@ impl ConfigKey {
             Self::SubmitAllowGpus => config.submit.allow_gpus.value_and_source(),
             Self::SubmitDetach => config.submit.detach.value_and_source(),
             Self::SubmitRequiredGpus => config.submit.required_gpus.value_and_source(),
+            Self::SubmitTty => config.submit.tty.value_and_source(),
         }
     }
 
@@ -190,6 +195,7 @@ impl ConfigKey {
             Self::SubmitRequiredGpus => {
                 config.submit.as_ref()?.required_gpus.map(|v| v.to_string())
             }
+            Self::SubmitTty => config.submit.as_ref()?.tty.map(|v| v.to_string()),
         }
     }
 }
@@ -209,6 +215,7 @@ impl FromStr for ConfigKey {
             "submit.allow_gpus" => Ok(Self::SubmitAllowGpus),
             "submit.detach" => Ok(Self::SubmitDetach),
             "submit.required_gpus" => Ok(Self::SubmitRequiredGpus),
+            "submit.tty" => Ok(Self::SubmitTty),
             _ => Err(format!("Unknown config key: {}", key)),
         }
     }

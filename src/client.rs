@@ -118,11 +118,12 @@ pub(crate) fn submit_job(request: JobRequest) -> Result<JobInfo, String> {
 ///
 /// * `id` - Source job ID
 /// * `name` - Optional job name override
-/// * `context` - Current terminal values overriding the saved context
 /// * `allowed_gpus` - Optional allowed GPU ID override
-/// * `dependencies` - Optional dependency override
 /// * `required_gpus` - Optional required GPU count override
+/// * `context` - Current terminal values overriding the saved context
 /// * `log_path` - Optional log path override
+/// * `tty` - Optional pseudo-terminal override
+/// * `dependencies` - Optional dependency override
 ///
 /// # Returns
 ///
@@ -131,20 +132,22 @@ pub(crate) fn submit_job(request: JobRequest) -> Result<JobInfo, String> {
 pub(crate) fn rerun_job(
     id: usize,
     name: Option<String>,
-    context: RerunContext,
     allowed_gpus: Option<GpuSelection>,
-    dependencies: Option<Vec<usize>>,
     required_gpus: Option<usize>,
+    context: RerunContext,
     log_path: Option<String>,
+    tty: Option<bool>,
+    dependencies: Option<Vec<usize>>,
 ) -> Result<JobInfo, String> {
     match send_request(Request::Rerun {
         id,
         name,
-        context,
         allowed_gpus,
-        dependencies,
         required_gpus,
+        context,
         log_path,
+        tty,
+        dependencies,
     })? {
         Response::Rerun { job } => Ok(*job),
         Response::Error { message } => Err(message),

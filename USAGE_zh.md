@@ -75,6 +75,7 @@ cgm submit [OPTIONS] -- <COMMAND>
 | `--log <PATH>` | `-l <PATH>` | ` ` | 指定日志文件路径 | ` ` |
 | `--name <NAME>` | ` ` | ` ` | 可选任务名称 | ` ` |
 | `--require-gpus <N>` | `-g <N>` | `1` | 指定申请的 GPU 数量；`0` 表示不申请 GPU | `submit.required_gpus` |
+| `--tty[=true\|false]` | `-t` | `false` | 为标准输出和错误输出使用伪终端 | `submit.tty` |
 
 ### 示例
 
@@ -121,6 +122,7 @@ cgm rerun <JOB_ID> [OPTIONS]
 | `--log <PATH>` | `-l <PATH>` | ` ` | 指定新任务日志路径 | ` ` |
 | `--name <NAME>` | ` ` | ` ` | 覆盖源任务名称 | ` ` |
 | `--require-gpus <N>` | `-g <N>` | ` ` | 覆盖新任务申请的 GPU 数量；`0` 表示不申请 | ` ` |
+| `--tty[=true\|false]` | `-t` | ` ` | 覆盖伪终端设置 | ` ` |
 
 重新运行会保留源任务允许使用的 GPU ID，但不会继承源任务依赖。
 

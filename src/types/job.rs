@@ -36,6 +36,8 @@ pub(crate) struct Job {
     pub(crate) envs: HashMap<String, String>,
     /// Log file path
     pub(crate) log_path: String,
+    /// Whether task output uses a pseudo-terminal.
+    pub(crate) tty: bool,
     /// Working directory at submission time
     pub(crate) cwd: String,
     /// Number of unfinished prerequisite jobs
@@ -101,6 +103,7 @@ impl Job {
             required_gpus: req.required_gpus,
             envs: req.envs,
             log_path,
+            tty: req.tty,
             cwd: req.cwd,
             remaining_dependencies: 0,
             start_time: None,
@@ -172,22 +175,24 @@ impl JobStatus {
 /// Job request struct (used by client to submit)
 #[derive(Serialize, Deserialize, Debug)]
 pub(crate) struct JobRequest {
-    /// GPU selection this job may use.
-    pub(crate) allowed_gpus: GpuSelection,
+    /// Optional job name.
+    pub(crate) name: Option<String>,
     /// Command
     pub(crate) command: Vec<String>,
-    /// Prerequisite job IDs
-    pub(crate) dependencies: Vec<usize>,
+    /// GPU selection this job may use.
+    pub(crate) allowed_gpus: GpuSelection,
     /// Number of GPUs requested
     pub(crate) required_gpus: usize,
     /// Environment variables snapshot
     pub(crate) envs: HashMap<String, String>,
     /// Log file path
     pub(crate) log_path: Option<String>,
-    /// Optional job name.
-    pub(crate) name: Option<String>,
+    /// Whether task output uses a pseudo-terminal.
+    pub(crate) tty: bool,
     /// Working directory at submission time
     pub(crate) cwd: String,
+    /// Prerequisite job IDs
+    pub(crate) dependencies: Vec<usize>,
 }
 
 /// Job info struct for printing
@@ -207,8 +212,6 @@ pub(crate) struct JobPrintInfo {
     pub(crate) allowed_gpus: GpuSelection,
     /// GPU IDs allocated to the job.
     pub(crate) allocated_gpus: Option<Vec<usize>>,
-    /// Prerequisite job IDs
-    pub(crate) dependencies: Vec<usize>,
     /// Number of GPUs requested
     pub(crate) required_gpus: usize,
     /// Number of unfinished prerequisite jobs
@@ -217,6 +220,8 @@ pub(crate) struct JobPrintInfo {
     pub(crate) start_time: Option<i64>,
     /// Job end time (Unix timestamp), None if not ended
     pub(crate) end_time: Option<i64>,
+    /// Prerequisite job IDs
+    pub(crate) dependencies: Vec<usize>,
 }
 
 /// Complete job details.
@@ -242,6 +247,8 @@ pub(crate) struct JobInfo {
     pub(crate) envs: HashMap<String, String>,
     /// Log file path.
     pub(crate) log_path: String,
+    /// Whether task output uses a pseudo-terminal.
+    pub(crate) tty: bool,
     /// Saved working directory.
     pub(crate) cwd: String,
     /// Number of unfinished prerequisites.
@@ -277,6 +284,7 @@ impl JobInfo {
             required_gpus: job.required_gpus,
             envs: job.envs,
             log_path: job.log_path,
+            tty: job.tty,
             cwd: job.cwd,
             remaining_dependencies: job.remaining_dependencies,
             start_time: job.start_time,

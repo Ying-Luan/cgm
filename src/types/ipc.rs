@@ -17,10 +17,10 @@ use super::{
 /// Current terminal values optionally replacing a source job's saved context.
 #[derive(Serialize, Deserialize, Debug)]
 pub(crate) struct RerunContext {
-    /// Working directory override; None preserves the saved directory.
-    pub(crate) cwd: Option<String>,
     /// Environment override; None preserves the saved environment variables.
     pub(crate) envs: Option<HashMap<String, String>>,
+    /// Working directory override; None preserves the saved directory.
+    pub(crate) cwd: Option<String>,
 }
 
 /// Delete target enum
@@ -53,16 +53,18 @@ pub(crate) enum Request {
         id: usize,
         /// Optional name override.
         name: Option<String>,
-        /// Optional current terminal values overriding the saved context
-        context: RerunContext,
         /// Optional allowed GPU selection override
         allowed_gpus: Option<GpuSelection>,
-        /// Optional dependency override
-        dependencies: Option<Vec<usize>>,
         /// Optional required GPU count override
         required_gpus: Option<usize>,
+        /// Optional current terminal values overriding the saved context
+        context: RerunContext,
         /// Optional log path override
         log_path: Option<String>,
+        /// Optional pseudo-terminal override.
+        tty: Option<bool>,
+        /// Optional dependency override
+        dependencies: Option<Vec<usize>>,
     },
     /// Cancel job request
     Cancel {
