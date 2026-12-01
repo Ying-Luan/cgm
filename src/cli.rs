@@ -307,6 +307,14 @@ enum Commands {
             conflicts_with_all = ["ids", "all"]
         )]
         status: Option<std::vec::Vec<JobStatus>>,
+        /// Skip deletion confirmation
+        #[arg(
+            short,
+            long,
+            default_value = "false",
+            help = "Skip deletion confirmation"
+        )]
+        yes: bool,
     },
     /// View status
     Status {
@@ -461,7 +469,12 @@ pub(crate) fn run() {
             tty,
         ),
         Commands::Cancel { ids, force } => cancel::run(ids, force),
-        Commands::Delete { ids, all, status } => delete::run(ids, all, status),
+        Commands::Delete {
+            ids,
+            all,
+            status,
+            yes,
+        } => delete::run(ids, all, status, yes),
         Commands::Status { quiet } => status::run(quiet),
         Commands::List {
             all,
@@ -730,7 +743,8 @@ mod tests {
             Commands::Delete {
                 ids: None,
                 all: true,
-                status: None
+                status: None,
+                yes: false
             }
         ));
         let cli = Cli::try_parse_from(["cgm", "submit", "--", "true"]).unwrap();

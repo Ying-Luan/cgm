@@ -146,6 +146,7 @@ cgm delete [ID,ID...] [OPTIONS]
 | ------ | ----- | ------- | ----------- | --- |
 | `--all` | `-a` | `false` | Delete all terminated jobs (completed / failed / cancelled) | ` ` |
 | `--status <STATUS>` | `-s <STATUS>` | ` ` | Delete by status, comma-separated. Values: `completed`, `failed`, `cancelled` | ` ` |
+| `--yes` | `-y` | `false` | Skip deletion confirmation | ` ` |
 
 The ID list and `--all` / `--status` are mutually exclusive. Only one can be specified.
 

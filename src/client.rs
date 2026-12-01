@@ -179,14 +179,15 @@ pub(crate) fn cancel_job(ids: Vec<usize>, force: bool) -> Result<(), String> {
 /// # Arguments
 ///
 /// * `target` - Delete target (single, by status, or all)
+/// * `preview` - Resolve the target without deleting it
 ///
 /// # Returns
 ///
-/// * `usize` - Number of jobs deleted
+/// * `Vec<usize>` - Resolved or deleted job IDs
 /// * `String` - Error message
-pub(crate) fn delete_job(target: DeleteTarget) -> Result<usize, String> {
-    match send_request(Request::Delete { target })? {
-        Response::Delete { count } => Ok(count),
+pub(crate) fn delete_job(target: DeleteTarget, preview: bool) -> Result<Vec<usize>, String> {
+    match send_request(Request::Delete { target, preview })? {
+        Response::Delete { ids } => Ok(ids),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),
     }

@@ -263,7 +263,7 @@ impl<'a> Handle<'a> {
                 dependencies,
             ),
             Request::Cancel { ids, force } => self.handle_cancel(ids, force),
-            Request::Delete { target } => self.handle_delete(target),
+            Request::Delete { target, preview } => self.handle_delete(target, preview),
             Request::Status => self.handle_status(),
             Request::List { limit, name } => self.handle_list(limit, name),
             Request::Info { id } => self.handle_info(id),
@@ -511,11 +511,12 @@ impl<'a> Handle<'a> {
     /// # Arguments
     ///
     /// * `target` - Jobs to delete
+    /// * `preview` - Resolve the target without deleting it
     ///
     /// # Returns
     ///
-    /// Response indicating number of jobs deleted or error message on failure
-    fn handle_delete(&self, target: DeleteTarget) -> Response {
+    /// Response containing resolved or deleted IDs, or error message on failure.
+    fn handle_delete(&self, target: DeleteTarget, preview: bool) -> Response {
         let result = match target {
             DeleteTarget::Ids(ids) => self.delete_ids(ids),
             DeleteTarget::ByStatuses(statuses) => self.delete_by_statuses(statuses),
@@ -527,22 +528,50 @@ impl<'a> Handle<'a> {
             Err(e) => return Response::Error { message: e },
         };
 
+        if preview {
+            return Response::Delete { ids };
+        }
+
         // delete database records
-        match self
-            .queue
-            .lock()
-            .unwrap()
-            .delete_jobs(&ids)
-            .map_err(|e| e.to_string())
-        {
+        match self.queue.lock().unwrap().delete_jobs(&ids) {
+            Ok(count) if count == ids.len() => {}
             Ok(count) => {
-                // delete log files
-                for path in &log_paths {
-                    let _ = fs::remove_file(path);
-                }
-                Response::Delete { count }
+                return Response::Error {
+                    message: format!(
+                        "Deleted {count} of {} requested job records; deletion result is uncertain",
+                        ids.len()
+                    ),
+                };
             }
-            Err(e) => Response::Error { message: e },
+            Err(error) => {
+                return Response::Error {
+                    message: error.to_string(),
+                };
+            }
+        }
+
+        // delete log files
+        let mut errors = Vec::new();
+        for path in &log_paths {
+            if let Err(error) = fs::remove_file(path)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                errors.push(format!("Failed to remove log {path:?}: {error}"));
+            }
+        }
+        if errors.is_empty() {
+            Response::Delete { ids }
+        } else {
+            Response::Error {
+                message: format!(
+                    "{}\nJob records were already deleted: {}",
+                    errors.join("\n"),
+                    ids.iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            }
         }
     }
 

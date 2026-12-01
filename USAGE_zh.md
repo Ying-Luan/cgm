@@ -146,6 +146,7 @@ cgm delete [ID,ID...] [OPTIONS]
 | ------- | ---- | ----- | ---- | --- |
 | `--all` | `-a` | `false` | 删除所有已终止的任务（completed / failed / cancelled） | ` ` |
 | `--status <STATUS>` | `-s <STATUS>` | ` ` | 按状态删除，逗号分隔。可选值：`completed`、`failed`、`cancelled` | ` ` |
+| `--yes` | `-y` | `false` | 跳过删除确认 | ` ` |
 
 ID 列表与 `--all` / `--status` 互斥，三者只能指定其一。
 

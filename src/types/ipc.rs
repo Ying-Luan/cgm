@@ -77,6 +77,8 @@ pub(crate) enum Request {
     Delete {
         /// Delete target
         target: DeleteTarget,
+        /// Only resolve the target without deleting it.
+        preview: bool,
     },
     /// Query GPU status request
     Status,
@@ -118,8 +120,8 @@ pub(crate) enum Response {
     Cancel,
     /// Delete job response
     Delete {
-        /// Number of jobs deleted
-        count: usize,
+        /// Resolved or deleted job IDs.
+        ids: Vec<usize>,
     },
     /// Query GPU status response
     Status {
