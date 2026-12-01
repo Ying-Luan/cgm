@@ -90,6 +90,7 @@ impl DataBase {
     ///
     /// * `dependencies` - Prerequisite job IDs
     /// * `job` - Job struct to insert and initialize
+    /// * `hold` - Create the job in a held state unless a dependency has failed
     ///
     /// # Returns
     ///
@@ -98,6 +99,7 @@ impl DataBase {
         &self,
         dependencies: &[usize],
         job: &mut Job,
+        hold: bool,
     ) -> Result<(), String> {
         let transaction = self
             .conn
@@ -131,6 +133,8 @@ impl DataBase {
         job.status = if failed_dependency {
             job.end_time = Some(now_timestamp());
             JobStatus::Failed
+        } else if hold {
+            JobStatus::Held
         } else if remaining_dependencies == 0 {
             JobStatus::Pending
         } else {
@@ -246,6 +250,15 @@ impl DataBase {
         let now = now_timestamp();
 
         match status {
+            JobStatus::Pending => {
+                self.conn.execute(
+                    "UPDATE jobs SET status = CASE
+                        WHEN status = 'held' AND remaining_dependencies > 0 THEN 'blocked'
+                        ELSE 'pending'
+                     END WHERE id = ?1",
+                    params![job_id as i64],
+                )?;
+            }
             JobStatus::Running => {
                 let allocated_gpus = allocated_gpus.ok_or_else(|| {
                     rusqlite::Error::InvalidParameterName(
@@ -271,7 +284,7 @@ impl DataBase {
                         "UPDATE jobs
                          SET remaining_dependencies = remaining_dependencies - 1,
                              status = CASE
-                                 WHEN remaining_dependencies = 1 THEN 'pending'
+                                 WHEN remaining_dependencies = 1 AND status = 'blocked' THEN 'pending'
                                  ELSE status
                              END
                          WHERE id IN (
@@ -314,7 +327,7 @@ impl DataBase {
 
                 transaction.commit()?;
             }
-            _ => {
+            JobStatus::Unknown | JobStatus::Held | JobStatus::Blocked => {
                 self.conn.execute(
                     "UPDATE jobs SET status = ?1 WHERE id = ?2",
                     params![status.as_str(), job_id as i64],
@@ -583,7 +596,7 @@ mod tests {
     /// Insert a test job and return its persisted representation.
     fn insert(db: &DataBase, dependencies: &[usize], id: usize) -> Job {
         let mut job = job(id);
-        db.insert_job_with_dependencies(dependencies, &mut job)
+        db.insert_job_with_dependencies(dependencies, &mut job, false)
             .unwrap();
         db.get_job_by_id(id).unwrap().unwrap()
     }
@@ -608,18 +621,66 @@ mod tests {
         insert(&db, &[], 1);
 
         assert!(
-            db.insert_job_with_dependencies(&[99], &mut job(2))
+            db.insert_job_with_dependencies(&[99], &mut job(2), false)
                 .unwrap_err()
                 .contains("not found")
         );
         assert!(
-            db.insert_job_with_dependencies(&[2], &mut job(2))
+            db.insert_job_with_dependencies(&[2], &mut job(2), false)
                 .unwrap_err()
                 .contains("itself")
         );
         assert!(
-            db.insert_job_with_dependencies(&[1, 1], &mut job(2))
+            db.insert_job_with_dependencies(&[1, 1], &mut job(2), false)
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn held_job_tracks_dependency_changes() {
+        let db = database();
+        insert(&db, &[], 1);
+        let mut held = job(2);
+        db.insert_job_with_dependencies(&[1], &mut held, true)
+            .unwrap();
+
+        db.update_status(1, JobStatus::Completed, None).unwrap();
+        let held = db.get_job_by_id(2).unwrap().unwrap();
+        assert_eq!(held.status, JobStatus::Held);
+        assert_eq!(held.remaining_dependencies, 0);
+
+        insert(&db, &[], 3);
+        let mut dependent = job(4);
+        db.insert_job_with_dependencies(&[3], &mut dependent, true)
+            .unwrap();
+        db.update_status(3, JobStatus::Failed, None).unwrap();
+        assert_eq!(
+            db.get_job_by_id(4).unwrap().unwrap().status,
+            JobStatus::Failed
+        );
+
+        let mut new_job = job(5);
+        db.insert_job_with_dependencies(&[3], &mut new_job, true)
+            .unwrap();
+        assert_eq!(new_job.status, JobStatus::Failed);
+    }
+
+    #[test]
+    fn holding_and_releasing_jobs_updates_status() {
+        let db = database();
+        insert(&db, &[], 1);
+        insert(&db, &[1], 2);
+        db.update_status(1, JobStatus::Held, None).unwrap();
+        db.update_status(2, JobStatus::Held, None).unwrap();
+        db.update_status(1, JobStatus::Pending, None).unwrap();
+        db.update_status(2, JobStatus::Pending, None).unwrap();
+        assert_eq!(
+            db.get_job_by_id(1).unwrap().unwrap().status,
+            JobStatus::Pending
+        );
+        assert_eq!(
+            db.get_job_by_id(2).unwrap().unwrap().status,
+            JobStatus::Blocked
         );
     }
 
@@ -664,7 +725,8 @@ mod tests {
         let mut job = job(1);
         job.allowed_gpus = GpuSelection::Allowed(vec![0, 2]);
 
-        db.insert_job_with_dependencies(&[], &mut job).unwrap();
+        db.insert_job_with_dependencies(&[], &mut job, false)
+            .unwrap();
 
         assert_eq!(
             db.get_job_by_id(1).unwrap().unwrap().allowed_gpus,
@@ -701,6 +763,9 @@ mod tests {
         insert(&db, &[], 1);
         insert(&db, &[1], 2);
         insert(&db, &[2], 3);
+        let mut held = job(4);
+        db.insert_job_with_dependencies(&[1], &mut held, true)
+            .unwrap();
 
         db.update_status(1, JobStatus::Cancelled, None).unwrap();
 
@@ -716,6 +781,10 @@ mod tests {
             db.get_job_by_id(3).unwrap().unwrap().status,
             JobStatus::Failed
         );
+        assert_eq!(
+            db.get_job_by_id(4).unwrap().unwrap().status,
+            JobStatus::Failed
+        );
     }
 
     #[test]
@@ -725,6 +794,9 @@ mod tests {
         db.update_status(1, JobStatus::Running, Some(&[2])).unwrap();
         insert(&db, &[1], 2);
         insert(&db, &[2], 3);
+        let mut held = job(4);
+        db.insert_job_with_dependencies(&[], &mut held, true)
+            .unwrap();
 
         db.recover_running().unwrap();
         db.recover_running().unwrap();
@@ -737,6 +809,10 @@ mod tests {
         assert_eq!(
             db.get_job_by_id(1).unwrap().unwrap().allocated_gpus,
             Some(vec![2])
+        );
+        assert_eq!(
+            db.get_job_by_id(4).unwrap().unwrap().status,
+            JobStatus::Held
         );
     }
 

@@ -22,6 +22,7 @@ use super::utils::{exit_with_error, require_daemon};
 /// * `depends_on` - Optional comma-separated prerequisite job IDs
 /// * `detach` - Detach flag, returns immediately after submission
 /// * `follow` - Follow flag, opens less to follow the job log
+/// * `hold` - Submit in a held state
 /// * `log` - Optional log file path
 /// * `name` - Optional job name
 /// * `print_id` - Print only the new job ID
@@ -33,6 +34,7 @@ pub(super) fn run(
     depends_on: Option<Vec<usize>>,
     detach: bool,
     follow: bool,
+    hold: bool,
     log: Option<String>,
     name: Option<String>,
     print_id: bool,
@@ -70,7 +72,7 @@ pub(super) fn run(
         dependencies,
     };
 
-    match submit_job(request) {
+    match submit_job(request, hold) {
         Ok(job) => {
             if print_id {
                 println!("{}", job.id);

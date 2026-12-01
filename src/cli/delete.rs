@@ -10,7 +10,7 @@ use crate::{
     types::{DeleteTarget, JobStatus},
 };
 
-use super::utils::{exit_with_error, require_daemon};
+use super::utils::{exit_with_error, format_ids, require_daemon, validate_job_ids};
 
 /// Delete job
 ///
@@ -21,6 +21,10 @@ use super::utils::{exit_with_error, require_daemon};
 /// * `status` - Terminal statuses to delete
 /// * `yes` - Skip deletion confirmation
 pub(super) fn run(ids: Option<Vec<usize>>, all: bool, status: Option<Vec<JobStatus>>, yes: bool) {
+    if let Some(ids) = &ids {
+        validate_job_ids(ids).unwrap_or_else(|error| exit_with_error(&error));
+    }
+
     if !yes && (!io::stdin().is_terminal() || !io::stderr().is_terminal()) {
         exit_with_error(
             "Deletion requires confirmation in non-interactive mode.\nOr use --yes to proceed.",
@@ -70,22 +74,6 @@ pub(super) fn run(ids: Option<Vec<usize>>, all: bool, status: Option<Vec<JobStat
         Ok(ids) => println!("{}", green!("Deleted jobs: {}", format_ids(&ids))),
         Err(error) => exit_with_error(&format!("Failed to delete job(s): {error}")),
     }
-}
-
-/// Format job IDs for display.
-///
-/// # Arguments
-///
-/// * `ids` - Job IDs to display.
-///
-/// # Returns
-///
-/// The IDs separated by commas.
-fn format_ids(ids: &[usize]) -> String {
-    ids.iter()
-        .map(usize::to_string)
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 /// Read and validate one confirmation answer.

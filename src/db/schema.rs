@@ -27,7 +27,7 @@ pub(super) fn create_tables(
         CREATE TABLE \"{jobs_table_name}\" (
             id                     INTEGER PRIMARY KEY,
             name                   TEXT,
-            status                 TEXT    NOT NULL CHECK (status IN ('unknown', 'blocked', 'pending', 'running', 'completed', 'failed', 'cancelled')),
+            status                 TEXT    NOT NULL CHECK (status IN ('unknown', 'held', 'blocked', 'pending', 'running', 'completed', 'failed', 'cancelled')),
             uid                    INTEGER NOT NULL,
             username               TEXT    NOT NULL,
             command                TEXT    NOT NULL,  -- JSON array, e.g. [\"python\",\"main.py\"]

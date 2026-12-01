@@ -112,66 +112,6 @@ impl Job {
     }
 }
 
-/// Job status enum
-#[derive(Clone, PartialEq, Serialize, Deserialize, Debug)]
-pub(crate) enum JobStatus {
-    /// Unknown
-    Unknown,
-    /// Waiting for prerequisite jobs to complete
-    Blocked,
-    /// Waiting to be scheduled
-    Pending,
-    /// Running
-    Running,
-    /// Completed successfully
-    Completed,
-    /// Failed
-    Failed,
-    /// Cancelled
-    Cancelled,
-}
-
-impl JobStatus {
-    /// Convert to string
-    pub(crate) fn as_str(&self) -> &'static str {
-        match self {
-            JobStatus::Unknown => "unknown",
-            JobStatus::Blocked => "blocked",
-            JobStatus::Pending => "pending",
-            JobStatus::Running => "running",
-            JobStatus::Completed => "completed",
-            JobStatus::Failed => "failed",
-            JobStatus::Cancelled => "cancelled",
-        }
-    }
-
-    /// Parse status from string
-    pub(crate) fn from_str(s: &str) -> Self {
-        match s {
-            "blocked" => JobStatus::Blocked,
-            "pending" => JobStatus::Pending,
-            "running" => JobStatus::Running,
-            "completed" => JobStatus::Completed,
-            "failed" => JobStatus::Failed,
-            "cancelled" => JobStatus::Cancelled,
-            _ => JobStatus::Unknown,
-        }
-    }
-
-    /// Get terminal color for status
-    pub(crate) fn color(&self) -> Color {
-        match self {
-            JobStatus::Blocked => Color::Yellow,
-            JobStatus::Running => Color::Green,
-            JobStatus::Pending => Color::Yellow,
-            JobStatus::Failed => Color::Red,
-            JobStatus::Completed => Color::Green,
-            JobStatus::Cancelled => Color::DarkGrey,
-            JobStatus::Unknown => Color::DarkGrey,
-        }
-    }
-}
-
 /// Job request struct (used by client to submit)
 #[derive(Serialize, Deserialize, Debug)]
 pub(crate) struct JobRequest {
@@ -290,6 +230,71 @@ impl JobInfo {
             start_time: job.start_time,
             end_time: job.end_time,
             dependencies,
+        }
+    }
+}
+
+/// Job status enum
+#[derive(Clone, PartialEq, Serialize, Deserialize, Debug)]
+pub(crate) enum JobStatus {
+    /// Unknown
+    Unknown,
+    /// Held and ineligible for scheduling.
+    Held,
+    /// Waiting for prerequisite jobs to complete
+    Blocked,
+    /// Waiting to be scheduled
+    Pending,
+    /// Running
+    Running,
+    /// Completed successfully
+    Completed,
+    /// Failed
+    Failed,
+    /// Cancelled
+    Cancelled,
+}
+
+impl JobStatus {
+    /// Convert to string
+    pub(crate) fn as_str(&self) -> &'static str {
+        match self {
+            JobStatus::Unknown => "unknown",
+            JobStatus::Held => "held",
+            JobStatus::Blocked => "blocked",
+            JobStatus::Pending => "pending",
+            JobStatus::Running => "running",
+            JobStatus::Completed => "completed",
+            JobStatus::Failed => "failed",
+            JobStatus::Cancelled => "cancelled",
+        }
+    }
+
+    /// Parse status from string
+    pub(crate) fn from_str(s: &str) -> Self {
+        match s {
+            "held" => JobStatus::Held,
+            "blocked" => JobStatus::Blocked,
+            "pending" => JobStatus::Pending,
+            "running" => JobStatus::Running,
+            "completed" => JobStatus::Completed,
+            "failed" => JobStatus::Failed,
+            "cancelled" => JobStatus::Cancelled,
+            _ => JobStatus::Unknown,
+        }
+    }
+
+    /// Get terminal color for status
+    pub(crate) fn color(&self) -> Color {
+        match self {
+            JobStatus::Held => Color::Yellow,
+            JobStatus::Blocked => Color::Yellow,
+            JobStatus::Pending => Color::Yellow,
+            JobStatus::Running => Color::Green,
+            JobStatus::Completed => Color::Green,
+            JobStatus::Failed => Color::Red,
+            JobStatus::Cancelled => Color::DarkGrey,
+            JobStatus::Unknown => Color::DarkGrey,
         }
     }
 }

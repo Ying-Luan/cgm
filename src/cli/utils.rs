@@ -1,12 +1,51 @@
 //! Shared helpers for CLI subcommands.
 
-use std::process::exit;
+use std::{collections::HashSet, process::exit};
 
 use crate::{
     macros::{red, yellow},
     runtime::socket,
     types::JobStatus,
 };
+
+/// Maximum job name length in Unicode characters.
+pub(super) const MAX_JOB_NAME_LENGTH: usize = 32;
+
+/// Format job IDs for display.
+///
+/// # Arguments
+///
+/// * `ids` - Job IDs to display.
+///
+/// # Returns
+///
+/// The IDs separated by commas.
+pub(super) fn format_ids(ids: &[usize]) -> String {
+    ids.iter()
+        .map(usize::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Reject repeated job IDs before sending a request.
+///
+/// # Arguments
+///
+/// * `ids` - The job IDs to validate
+///
+/// # Returns
+///
+/// Whether the job IDs are valid or a validation error.
+pub(super) fn validate_job_ids(ids: &[usize]) -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for &id in ids {
+        if !seen.insert(id) {
+            return Err(format!("Duplicate ID: {id}"));
+        }
+    }
+
+    Ok(())
+}
 
 /// Parse terminal statuses.
 ///
@@ -33,9 +72,6 @@ pub(super) fn parse_delete_statuses(value: &str) -> Result<Vec<JobStatus>, Strin
     }
     Ok(statuses)
 }
-
-/// Maximum job name length in Unicode characters.
-pub(super) const MAX_JOB_NAME_LENGTH: usize = 32;
 
 /// Normalize and validate a job name supplied on the command line.
 ///
@@ -94,5 +130,16 @@ pub(super) fn require_daemon() {
     if !socket::occupied() {
         eprintln!("{}", yellow!("Daemon is not running."));
         exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_job_ids;
+
+    #[test]
+    fn rejects_duplicate_job_ids() {
+        assert!(validate_job_ids(&[3, 1, 2]).is_ok());
+        assert!(validate_job_ids(&[3, 1, 3]).is_err());
     }
 }

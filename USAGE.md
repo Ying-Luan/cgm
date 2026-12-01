@@ -71,6 +71,7 @@ cgm submit [OPTIONS] -- <COMMAND>
 | `--depends-on <ID,ID,...>` | `-D` | ` ` | Comma-separated prerequisite jobs that must complete successfully | ` ` |
 | `--detach` | `-d` | `false` | Detach mode. Returns immediately without blocking the terminal | `submit.detach` |
 | `--follow` | ` ` | `true` | Open `less` after submission and follow the log, blocks the terminal | `submit.detach` |
+| `--hold` | ` ` | `false` | Submit in a held state | ` ` |
 | `--id` | ` ` | `false` | Print only the new job ID and return immediately | ` ` |
 | `--log <PATH>` | `-l <PATH>` | ` ` | Log file path | ` ` |
 | `--name <NAME>` | ` ` | ` ` | Optional job name | ` ` |
@@ -118,6 +119,7 @@ cgm rerun <JOB_ID> [OPTIONS]
 | `--depends-on <ID,ID,...>` | `-D` | ` ` | Specify prerequisite jobs for the new job, comma-separated | ` ` |
 | `--detach` | `-d` | `false` | Enable detach mode. Do not open the log viewer after submission | `rerun.detach` |
 | `--follow` | ` ` | `true` | Open `less` to follow the new job log, blocks the terminal | `rerun.detach` |
+| `--hold` | ` ` | `false` | Create the new job in a held state | ` ` |
 | `--id` | ` ` | `false` | Print only the new job ID and return immediately | ` ` |
 | `--log <PATH>` | `-l <PATH>` | ` ` | Set the new job's log path | ` ` |
 | `--name <NAME>` | ` ` | ` ` | Override the source job's name | ` ` |
@@ -126,10 +128,28 @@ cgm rerun <JOB_ID> [OPTIONS]
 
 A rerun keeps the source job's allowed GPU IDs but does not inherit its dependencies.
 
+## Hold Jobs
+
+```bash
+cgm hold <ID>... [OPTIONS]
+```
+
+| Option | Short | Default | Description | Config Key |
+| ------ | ----- | ------- | ----------- | --- |
+
+## Release Jobs
+
+```bash
+cgm release <ID>... [OPTIONS]
+```
+
+| Option | Short | Default | Description | Config Key |
+| ------ | ----- | ------- | ----------- | --- |
+
 ## Cancel Job
 
 ```bash
-cgm cancel <ID,ID...> [OPTIONS]
+cgm cancel <ID>... [OPTIONS]
 ```
 
 | Option | Short | Default | Description | Config Key |
@@ -139,7 +159,7 @@ cgm cancel <ID,ID...> [OPTIONS]
 ## Delete Job
 
 ```bash
-cgm delete [ID,ID...] [OPTIONS]
+cgm delete [ID]... [OPTIONS]
 ```
 
 | Option | Short | Default | Description | Config Key |

@@ -44,9 +44,11 @@ cgm/
 │   │   ├── cancel.rs        # cgm cancel
 │   │   ├── config.rs        # cgm config
 │   │   ├── delete.rs        # cgm delete
+│   │   ├── hold.rs          # cgm hold
 │   │   ├── info.rs          # cgm info
 │   │   ├── list.rs          # cgm list
 │   │   ├── log.rs           # cgm log
+│   │   ├── release.rs       # cgm release
 │   │   ├── rerun.rs         # cgm rerun
 │   │   ├── start.rs         # cgm start
 │   │   ├── status.rs        # cgm status

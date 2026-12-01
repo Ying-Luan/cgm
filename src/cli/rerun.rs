@@ -61,6 +61,7 @@ impl FromStr for CurrentFields {
 /// * `depends_on` - Optional comma-separated prerequisite job IDs
 /// * `detach` - Detach flag, returns immediately after submission
 /// * `follow` - Follow flag, opens less to follow the new job log
+/// * `hold` - Create in a held state
 /// * `log` - Optional log path override
 /// * `name` - Optional job name override
 /// * `print_id` - Print only the new job ID
@@ -73,6 +74,7 @@ pub(super) fn run(
     depends_on: Option<Vec<usize>>,
     detach: bool,
     follow: bool,
+    hold: bool,
     log: Option<String>,
     name: Option<String>,
     print_id: bool,
@@ -109,6 +111,7 @@ pub(super) fn run(
         log,
         tty,
         depends_on,
+        hold,
     ) {
         Ok(job) => {
             if print_id {

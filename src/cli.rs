@@ -5,9 +5,11 @@
 mod cancel;
 mod config;
 mod delete;
+mod hold;
 mod info;
 mod list;
 mod log;
+mod release;
 mod rerun;
 mod start;
 mod status;
@@ -142,6 +144,9 @@ enum Commands {
             help = "Follow mode. Opens less to follow the job log after submission"
         )]
         follow: bool,
+        /// Submit the job in a held state.
+        #[arg(long, default_value = "false", help = "Submit the job in a held state")]
+        hold: bool,
         /// Log file path
         #[arg(short, long, help = "Log file path")]
         log: Option<String>,
@@ -229,6 +234,13 @@ enum Commands {
             help = "Open less to follow the new job log"
         )]
         follow: bool,
+        /// Create the new job in a held state.
+        #[arg(
+            long,
+            default_value = "false",
+            help = "Create the new job in a held state"
+        )]
+        hold: bool,
         /// Set the new job's log path
         #[arg(short, long, help = "Set the new job's log path")]
         log: Option<String>,
@@ -261,14 +273,23 @@ enum Commands {
         )]
         tty: Option<bool>,
     },
+    /// Hold jobs to prevent scheduling
+    Hold {
+        /// Job IDs.
+        #[arg(value_name = "ID", required = true, help = "Job IDs to hold")]
+        ids: Vec<usize>,
+    },
+    /// Release held jobs
+    Release {
+        /// Job IDs.
+        #[arg(value_name = "ID", required = true, help = "Job IDs to release")]
+        ids: Vec<usize>,
+    },
     /// Cancel job
     Cancel {
-        /// Comma-separated job IDs
-        #[arg(
-            value_name = "ID,ID,...",
-            value_parser = parse_comma_separated_ids,
-            help = "Comma-separated job IDs")]
-        ids: std::vec::Vec<usize>,
+        /// Job IDs
+        #[arg(value_name = "ID", required = true, help = "Job IDs")]
+        ids: Vec<usize>,
         /// Force cancel running job
         #[arg(
             short,
@@ -280,15 +301,14 @@ enum Commands {
     },
     /// Delete job
     Delete {
-        /// Comma-separated job IDs to delete
+        /// Job IDs to delete
         #[arg(
-            value_name = "ID,ID,...",
-            value_parser = parse_comma_separated_ids,
-            help = "Comma-separated job IDs to delete",
+            value_name = "ID",
+            help = "Job IDs to delete",
             conflicts_with_all = ["all", "status"],
             required_unless_present_any = ["all", "status"]
         )]
-        ids: Option<std::vec::Vec<usize>>,
+        ids: Option<Vec<usize>>,
         /// Delete all terminated jobs (completed/failed/cancelled)
         #[arg(
             short,
@@ -426,6 +446,7 @@ pub(crate) fn run() {
             depends_on,
             detach,
             follow,
+            hold,
             log,
             name,
             print_id,
@@ -437,6 +458,7 @@ pub(crate) fn run() {
             depends_on,
             detach,
             follow,
+            hold,
             log,
             name,
             print_id,
@@ -450,6 +472,7 @@ pub(crate) fn run() {
             depends_on,
             detach,
             follow,
+            hold,
             log,
             name,
             print_id,
@@ -462,12 +485,15 @@ pub(crate) fn run() {
             depends_on,
             detach,
             follow,
+            hold,
             log,
             name,
             print_id,
             require_gpus,
             tty,
         ),
+        Commands::Hold { ids } => hold::run(ids),
+        Commands::Release { ids } => release::run(ids),
         Commands::Cancel { ids, force } => cancel::run(ids, force),
         Commands::Delete {
             ids,
@@ -755,7 +781,7 @@ mod tests {
                 ..
             }
         ));
-        let cli = Cli::try_parse_from(["cgm", "cancel", "1, 2", "--force"]).unwrap();
+        let cli = Cli::try_parse_from(["cgm", "cancel", "1", "2", "--force"]).unwrap();
         assert!(matches!(cli.command, Commands::Cancel { ids, force: true } if ids == [1, 2]));
         let cli = Cli::try_parse_from(["cgm", "delete", "7"]).unwrap();
         assert!(matches!(cli.command, Commands::Delete { ids: Some(ids), .. } if ids == [7]));
@@ -772,6 +798,10 @@ mod tests {
             );
             assert!(Cli::try_parse_from(["cgm", "rerun", "1", "--depends-on", value]).is_err());
         }
+        let cli = Cli::try_parse_from(["cgm", "hold", "1", "2"]).unwrap();
+        assert!(matches!(cli.command, Commands::Hold { ids } if ids == [1, 2]));
+        let cli = Cli::try_parse_from(["cgm", "release", "1", "2"]).unwrap();
+        assert!(matches!(cli.command, Commands::Release { ids } if ids == [1, 2]));
         assert!(Cli::try_parse_from(["cgm", "delete", "1,2", "--all"]).is_err());
         assert!(Cli::try_parse_from(["cgm", "delete", "1,2", "--status", "failed"]).is_err());
     }

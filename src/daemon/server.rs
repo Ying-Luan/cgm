@@ -242,7 +242,7 @@ impl<'a> Handle<'a> {
         }
         match req {
             Request::Stop { force } => self.handle_stop(force),
-            Request::Submit { job } => self.handle_submit(job),
+            Request::Submit { job, hold } => self.handle_submit(job, hold),
             Request::Rerun {
                 id,
                 name,
@@ -252,6 +252,7 @@ impl<'a> Handle<'a> {
                 log_path,
                 tty,
                 dependencies,
+                hold,
             } => self.handle_rerun(
                 id,
                 name,
@@ -261,7 +262,10 @@ impl<'a> Handle<'a> {
                 log_path,
                 tty,
                 dependencies,
+                hold,
             ),
+            Request::Hold { ids } => self.handle_hold(ids),
+            Request::Release { ids } => self.handle_release(ids),
             Request::Cancel { ids, force } => self.handle_cancel(ids, force),
             Request::Delete { target, preview } => self.handle_delete(target, preview),
             Request::Status => self.handle_status(),
@@ -294,12 +298,13 @@ impl<'a> Handle<'a> {
     /// # Arguments
     ///
     /// * `req` - Job request containing command, GPU count, environment, etc.
+    /// * `hold` - Submit in a held state
     ///
     /// # Returns
     ///
     /// Response containing the new job details, or an error message on failure.
-    fn handle_submit(&self, req: JobRequest) -> Response {
-        match self.create_job(req) {
+    fn handle_submit(&self, req: JobRequest, hold: bool) -> Response {
+        match self.create_job(req, hold) {
             Ok(job) => Response::Submit { job: Box::new(job) },
             Err(message) => Response::Error { message },
         }
@@ -319,6 +324,7 @@ impl<'a> Handle<'a> {
     /// * `log_path` - Optional log path override
     /// * `tty` - Optional pseudo-terminal override
     /// * `dependencies` - Optional dependency override
+    /// * `hold` - Create in a held state
     ///
     /// # Returns
     ///
@@ -333,6 +339,7 @@ impl<'a> Handle<'a> {
         log_path: Option<String>,
         tty: Option<bool>,
         dependencies: Option<Vec<usize>>,
+        hold: bool,
     ) -> Response {
         let job = match self.get_job_with_permission(id) {
             Ok(job) => job,
@@ -357,7 +364,7 @@ impl<'a> Handle<'a> {
             dependencies: dependencies.unwrap_or_default(),
         };
 
-        match self.create_job(request) {
+        match self.create_job(request, hold) {
             Ok(job) => Response::Rerun { job: Box::new(job) },
             Err(message) => Response::Error { message },
         }
@@ -368,11 +375,12 @@ impl<'a> Handle<'a> {
     /// # Arguments
     ///
     /// * `req` - Job request containing command, GPU count, environment, etc.
+    /// * `hold` - Create the job in a held state
     ///
     /// # Returns
     ///
     /// Persisted job details, or an error message on failure.
-    fn create_job(&self, req: JobRequest) -> Result<JobInfo, String> {
+    fn create_job(&self, req: JobRequest, hold: bool) -> Result<JobInfo, String> {
         let caller = self.access.caller();
         if matches!(self.runtime.mode, DaemonMode::User) && caller != self.runtime.owner_uid {
             return Err("Job user does not match daemon owner".to_string());
@@ -394,7 +402,7 @@ impl<'a> Handle<'a> {
             return Err("Invalid allowed GPU selection for required GPU count".to_string());
         }
 
-        q.insert_job_with_dependencies(&dependencies, &mut job)?;
+        q.insert_job_with_dependencies(&dependencies, &mut job, hold)?;
         if let Err(message) = self.prepare_log_file(&job.log_path, job.uid) {
             q.delete_jobs(&[job.id]).ok();
             return Err(message);
@@ -443,6 +451,95 @@ impl<'a> Handle<'a> {
         Ok(())
     }
 
+    /// Hold pending or blocked jobs.
+    ///
+    /// # Arguments
+    ///
+    /// * `ids` - Job IDs to hold.
+    ///
+    /// # Returns
+    ///
+    /// Success after holding the jobs, or an error.
+    fn handle_hold(&self, ids: Vec<usize>) -> Response {
+        if ids.is_empty() {
+            return Response::Error {
+                message: "Job IDs cannot be empty".into(),
+            };
+        }
+        for id in ids {
+            match self.get_job_with_permission(id) {
+                Ok(job) => match job.status {
+                    JobStatus::Pending | JobStatus::Blocked => {
+                        if let Err(error) =
+                            self.queue
+                                .lock()
+                                .unwrap()
+                                .update_status(id, JobStatus::Held, None)
+                        {
+                            return Response::Error {
+                                message: format!("Failed to hold job {id}: {error}"),
+                            };
+                        }
+                    }
+                    status => {
+                        return Response::Error {
+                            message: format!(
+                                "Cannot hold job {id} in the {} state",
+                                status.as_str()
+                            ),
+                        };
+                    }
+                },
+                Err(message) => return Response::Error { message },
+            };
+        }
+
+        Response::Hold
+    }
+
+    /// Release held jobs.
+    ///
+    /// # Arguments
+    ///
+    /// * `ids` - Job IDs to release.
+    ///
+    /// # Returns
+    ///
+    /// Success after releasing the jobs, or an error.
+    fn handle_release(&self, ids: Vec<usize>) -> Response {
+        if ids.is_empty() {
+            return Response::Error {
+                message: "Job IDs cannot be empty".into(),
+            };
+        }
+        for id in ids {
+            match self.get_job_with_permission(id) {
+                Ok(job) => match job.status {
+                    JobStatus::Held => {
+                        if let Err(error) =
+                            self.queue
+                                .lock()
+                                .unwrap()
+                                .update_status(id, JobStatus::Pending, None)
+                        {
+                            return Response::Error {
+                                message: format!("Failed to release job {id}: {error}"),
+                            };
+                        }
+                    }
+                    _ => {
+                        return Response::Error {
+                            message: format!("Job {id} is not held"),
+                        };
+                    }
+                },
+                Err(message) => return Response::Error { message },
+            };
+        }
+
+        Response::Release
+    }
+
     /// Handle job cancellation request
     ///
     /// Checks permission and job status. Blocked and pending jobs are directly cancelled.
@@ -467,7 +564,7 @@ impl<'a> Handle<'a> {
         for id in ids {
             match self.get_job_with_permission(id) {
                 Ok(job) => match job.status {
-                    JobStatus::Blocked | JobStatus::Pending => {
+                    JobStatus::Held | JobStatus::Blocked | JobStatus::Pending => {
                         if let Err(error) =
                             self.queue
                                 .lock()

@@ -46,6 +46,8 @@ pub(crate) enum Request {
     Submit {
         /// Job request data
         job: JobRequest,
+        /// Whether the new job is initially held.
+        hold: bool,
     },
     /// Rerun job request
     Rerun {
@@ -65,6 +67,18 @@ pub(crate) enum Request {
         tty: Option<bool>,
         /// Optional dependency override
         dependencies: Option<Vec<usize>>,
+        /// Whether the new job is initially held.
+        hold: bool,
+    },
+    /// Hold jobs.
+    Hold {
+        /// Job IDs.
+        ids: Vec<usize>,
+    },
+    /// Release held jobs.
+    Release {
+        /// Job IDs.
+        ids: Vec<usize>,
     },
     /// Cancel job request
     Cancel {
@@ -116,9 +130,13 @@ pub(crate) enum Response {
         /// Persisted details of the new job, not the source job.
         job: Box<JobInfo>,
     },
-    /// Cancel job response
+    /// Hold jobs response.
+    Hold,
+    /// Release jobs response.
+    Release,
+    /// Cancel jobs response.
     Cancel,
-    /// Delete job response
+    /// Delete jobs response.
     Delete {
         /// Resolved or deleted job IDs.
         ids: Vec<usize>,

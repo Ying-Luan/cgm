@@ -71,6 +71,7 @@ cgm submit [OPTIONS] -- <COMMAND>
 | `--depends-on <ID,ID,...>` | `-D` | ` ` | 指定必须成功完成的前置任务，使用逗号分隔 | ` ` |
 | `--detach` | `-d` | `false` | 开启分离模式。任务提交后立即返回，不阻塞终端 | `submit.detach` |
 | `--follow` | ` ` | `true` | 任务提交后打开 `less`，阻塞终端 | `submit.detach` |
+| `--hold` | ` ` | `false` | 提交后处于挂起状态 | ` ` |
 | `--id` | ` ` | `false` | 只输出新任务 ID 并立即返回 | ` ` |
 | `--log <PATH>` | `-l <PATH>` | ` ` | 指定日志文件路径 | ` ` |
 | `--name <NAME>` | ` ` | ` ` | 可选任务名称 | ` ` |
@@ -118,6 +119,7 @@ cgm rerun <JOB_ID> [OPTIONS]
 | `--depends-on <ID,ID,...>` | `-D` | ` ` | 指定新任务的前置任务，使用逗号分隔 | ` ` |
 | `--detach` | `-d` | `false` | 开启分离模式。提交后不打开日志查看器 | `rerun.detach` |
 | `--follow` | ` ` | `true` | 任务提交后打开 `less`，阻塞终端 | `rerun.detach` |
+| `--hold` | ` ` | `false` | 新任务创建后处于挂起状态 | ` ` |
 | `--id` | ` ` | `false` | 只输出新任务 ID 并立即返回 | ` ` |
 | `--log <PATH>` | `-l <PATH>` | ` ` | 指定新任务日志路径 | ` ` |
 | `--name <NAME>` | ` ` | ` ` | 覆盖源任务名称 | ` ` |
@@ -126,10 +128,28 @@ cgm rerun <JOB_ID> [OPTIONS]
 
 重新运行会保留源任务允许使用的 GPU ID，但不会继承源任务依赖。
 
+## 挂起任务
+
+```bash
+cgm hold <ID>... [OPTIONS]
+```
+
+| 参数名称 | 简写 | 默认值 | 说明 | 配置键 |
+| ------- | ---- | ----- | ---- | --- |
+
+## 解除挂起
+
+```bash
+cgm release <ID>... [OPTIONS]
+```
+
+| 参数名称 | 简写 | 默认值 | 说明 | 配置键 |
+| ------- | ---- | ----- | ---- | --- |
+
 ## 取消任务
 
 ```bash
-cgm cancel <ID,ID...> [OPTIONS]
+cgm cancel <ID>... [OPTIONS]
 ```
 
 | 参数名称 | 简写 | 默认值 | 说明 | 配置键 |
@@ -139,7 +159,7 @@ cgm cancel <ID,ID...> [OPTIONS]
 ## 删除任务
 
 ```bash
-cgm delete [ID,ID...] [OPTIONS]
+cgm delete [ID]... [OPTIONS]
 ```
 
 | 参数名称 | 简写 | 默认值 | 说明 | 配置键 |

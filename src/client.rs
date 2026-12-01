@@ -99,13 +99,14 @@ pub(crate) fn stop(force: bool) -> Result<(), String> {
 /// # Arguments
 ///
 /// * `request` - Job request struct
+/// * `hold` - Submit in a held state
 ///
 /// # Returns
 ///
 /// * `JobInfo` - Persisted details of the submitted job on success
 /// * `String` - Error message on failure
-pub(crate) fn submit_job(request: JobRequest) -> Result<JobInfo, String> {
-    match send_request(Request::Submit { job: request })? {
+pub(crate) fn submit_job(request: JobRequest, hold: bool) -> Result<JobInfo, String> {
+    match send_request(Request::Submit { job: request, hold })? {
         Response::Submit { job } => Ok(*job),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),
@@ -124,6 +125,7 @@ pub(crate) fn submit_job(request: JobRequest) -> Result<JobInfo, String> {
 /// * `log_path` - Optional log path override
 /// * `tty` - Optional pseudo-terminal override
 /// * `dependencies` - Optional dependency override
+/// * `hold` - Create in a held state
 ///
 /// # Returns
 ///
@@ -138,6 +140,7 @@ pub(crate) fn rerun_job(
     log_path: Option<String>,
     tty: Option<bool>,
     dependencies: Option<Vec<usize>>,
+    hold: bool,
 ) -> Result<JobInfo, String> {
     match send_request(Request::Rerun {
         id,
@@ -148,10 +151,47 @@ pub(crate) fn rerun_job(
         log_path,
         tty,
         dependencies,
+        hold,
     })? {
         Response::Rerun { job } => Ok(*job),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),
+    }
+}
+
+/// Hold jobs.
+///
+/// # Arguments
+///
+/// * `ids` - Job IDs to hold.
+///
+/// # Returns
+///
+/// * `()` - Success
+/// * `String` - Error message
+pub(crate) fn hold_jobs(ids: Vec<usize>) -> Result<(), String> {
+    match send_request(Request::Hold { ids })? {
+        Response::Hold => Ok(()),
+        Response::Error { message } => Err(message),
+        _ => Err("Unexpected response".into()),
+    }
+}
+
+/// Release held jobs.
+///
+/// # Arguments
+///
+/// * `ids` - Job IDs to release.
+///
+/// # Returns
+///
+/// * `()` - Success
+/// * `String` - Error message
+pub(crate) fn release_jobs(ids: Vec<usize>) -> Result<(), String> {
+    match send_request(Request::Release { ids })? {
+        Response::Release => Ok(()),
+        Response::Error { message } => Err(message),
+        _ => Err("Unexpected response".into()),
     }
 }
 

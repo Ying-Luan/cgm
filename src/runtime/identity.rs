@@ -41,6 +41,8 @@ impl From<&Request> for Action {
             Request::Stop { .. } | Request::Delete { .. } => Self::Manage,
             Request::Submit { .. }
             | Request::Rerun { .. }
+            | Request::Hold { .. }
+            | Request::Release { .. }
             | Request::Cancel { .. }
             | Request::List { .. }
             | Request::Info { .. }
