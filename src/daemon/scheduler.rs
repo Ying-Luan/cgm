@@ -8,10 +8,13 @@ mod greedy;
 pub(crate) use fifo::FifoScheduler;
 pub(crate) use greedy::GreedyScheduler;
 
-use crate::{hardware::GpuPool, types::Job};
+use crate::{
+    hardware::GpuPool,
+    types::{Job, SchedulerKind},
+};
 
 /// Scheduler trait, implemented by different scheduling algorithms
-pub(crate) trait Scheduler {
+pub(crate) trait Scheduler: Send {
     /// Schedule pending jobs, allocate GPUs and launch subprocesses
     ///
     /// # Arguments
@@ -25,4 +28,13 @@ pub(crate) trait Scheduler {
         launch: &mut dyn FnMut(Job, Vec<usize>),
         pending_jobs: Vec<Job>,
     );
+}
+
+impl From<SchedulerKind> for Box<dyn Scheduler> {
+    fn from(kind: SchedulerKind) -> Self {
+        match kind {
+            SchedulerKind::Fifo => Box::new(FifoScheduler::new()),
+            SchedulerKind::Greedy => Box::new(GreedyScheduler::new()),
+        }
+    }
 }
