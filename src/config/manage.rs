@@ -35,6 +35,8 @@ enum ConfigKey {
     StartGpus,
     /// `start.interval`.
     StartInterval,
+    /// `start.max_cpu_jobs`.
+    StartMaxCpuJobs,
     /// `start.scheduler`.
     StartScheduler,
     /// `start.threshold`.
@@ -51,12 +53,13 @@ enum ConfigKey {
 
 impl ConfigKey {
     /// All known configuration keys in display order.
-    const ALL: [ConfigKey; 11] = [
+    const ALL: [ConfigKey; 12] = [
         ConfigKey::ListCommandLength,
         ConfigKey::ListLimit,
         ConfigKey::RerunDetach,
         ConfigKey::StartGpus,
         ConfigKey::StartInterval,
+        ConfigKey::StartMaxCpuJobs,
         ConfigKey::StartScheduler,
         ConfigKey::StartThreshold,
         ConfigKey::SubmitAllowGpus,
@@ -77,6 +80,7 @@ impl ConfigKey {
             Self::RerunDetach => ("rerun", "detach", "rerun.detach"),
             Self::StartGpus => ("start", "gpus", "start.gpus"),
             Self::StartInterval => ("start", "interval", "start.interval"),
+            Self::StartMaxCpuJobs => ("start", "max_cpu_jobs", "start.max_cpu_jobs"),
             Self::StartScheduler => ("start", "scheduler", "start.scheduler"),
             Self::StartThreshold => ("start", "threshold", "start.threshold"),
             Self::SubmitAllowGpus => ("submit", "allow_gpus", "submit.allow_gpus"),
@@ -110,10 +114,13 @@ impl ConfigKey {
             .and_then(Item::as_value)
             .map(|value| value.decor().clone());
         let mut item = match self {
-            Self::ListCommandLength | Self::ListLimit | Self::SubmitRequiredGpus => {
+            Self::ListCommandLength
+            | Self::ListLimit
+            | Self::StartMaxCpuJobs
+            | Self::SubmitRequiredGpus => {
                 let parsed = raw_value
                     .parse::<usize>()
-                    .map_err(|_| format!("{}.{} must be a positive integer", section, field))?;
+                    .map_err(|_| format!("{}.{} must be a non-negative integer", section, field))?;
                 let parsed = i64::try_from(parsed)
                     .map_err(|_| format!("{}.{} is too large", section, field))?;
                 value(parsed)
@@ -163,6 +170,7 @@ impl ConfigKey {
             Self::RerunDetach => config.rerun.detach.value_and_source(),
             Self::StartGpus => config.start.gpus.value_and_source(),
             Self::StartInterval => config.start.interval.value_and_source(),
+            Self::StartMaxCpuJobs => config.start.max_cpu_jobs.value_and_source(),
             Self::StartScheduler => config.start.scheduler.value_and_source(),
             Self::StartThreshold => config.start.threshold.value_and_source(),
             Self::SubmitAllowGpus => config.submit.allow_gpus.value_and_source(),
@@ -188,6 +196,7 @@ impl ConfigKey {
             Self::RerunDetach => config.rerun.as_ref()?.detach.map(|v| v.to_string()),
             Self::StartGpus => config.start.as_ref()?.gpus.clone(),
             Self::StartInterval => config.start.as_ref()?.interval.map(|v| v.to_string()),
+            Self::StartMaxCpuJobs => config.start.as_ref()?.max_cpu_jobs.map(|v| v.to_string()),
             Self::StartScheduler => config.start.as_ref()?.scheduler.map(|v| v.to_string()),
             Self::StartThreshold => config.start.as_ref()?.threshold.map(|v| v.to_string()),
             Self::SubmitAllowGpus => config.submit.as_ref()?.allow_gpus.clone(),
@@ -210,6 +219,7 @@ impl FromStr for ConfigKey {
             "rerun.detach" => Ok(Self::RerunDetach),
             "start.gpus" => Ok(Self::StartGpus),
             "start.interval" => Ok(Self::StartInterval),
+            "start.max_cpu_jobs" => Ok(Self::StartMaxCpuJobs),
             "start.scheduler" => Ok(Self::StartScheduler),
             "start.threshold" => Ok(Self::StartThreshold),
             "submit.allow_gpus" => Ok(Self::SubmitAllowGpus),
@@ -310,7 +320,7 @@ pub(crate) fn get(
             && let Some(value) = key.raw_value(&raw)
         {
             if source {
-                return Ok(format!("{} # {}", value, Source::from(scope)));
+                return Ok(format!("{} # {}", value, Source::Config));
             }
             return Ok(value);
         }
@@ -369,16 +379,14 @@ pub(crate) fn show(
                 break;
             };
             match key.raw_value(raw) {
-                Some(v) => (v, None),
+                Some(value) => (value, Source::Config),
                 None => continue,
             }
         } else {
-            let (v, s) = key.get(&config);
-            (v, Some(s))
+            key.get(&config)
         };
 
         if source {
-            let src = src.unwrap_or_else(|| Source::from(scope));
             table.add_row(vec![key.names().2, &value, &src.to_string()]);
         } else {
             table.add_row(vec![key.names().2, &value]);

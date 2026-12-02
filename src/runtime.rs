@@ -16,11 +16,25 @@ use std::{
 use nix::unistd::{Uid, User};
 
 use crate::{
-    constants::APP_VERSION,
-    types::{DaemonInfo, DaemonMode, DaemonState},
+    constants::{APP_VERSION, PROTOCOL_VERSION, SCHEMA_VERSION},
+    types::{DaemonInfo, DaemonMode, DaemonState, SchedulerKind},
 };
 
 use self::paths::secure_dir;
+
+/// Settings selected at daemon startup.
+pub(crate) struct DaemonSettings {
+    /// GPU IDs managed by the daemon.
+    pub(crate) gpu_indices: Vec<usize>,
+    /// Scheduling interval in seconds.
+    pub(crate) interval: u32,
+    /// Maximum concurrent jobs requesting zero GPUs.
+    pub(crate) max_cpu_jobs: usize,
+    /// Scheduler strategy.
+    pub(crate) scheduler: SchedulerKind,
+    /// GPU memory threshold (%).
+    pub(crate) threshold: u32,
+}
 
 /// Startup-selected mode, owner identity, and paths for one daemon.
 pub(crate) struct Runtime {
@@ -34,6 +48,8 @@ pub(crate) struct Runtime {
     pub(crate) executable: PathBuf,
     /// Persistent state and log paths.
     pub(crate) paths: RuntimePaths,
+    /// Settings selected at daemon startup.
+    pub(crate) settings: DaemonSettings,
 }
 
 impl Runtime {
@@ -42,11 +58,23 @@ impl Runtime {
     /// # Arguments
     ///
     /// * `mode` - Explicit operating mode selected by the start command.
+    /// * `gpu_indices` - GPU IDs managed by the daemon.
+    /// * `interval` - Scheduling interval in seconds.
+    /// * `max_cpu_jobs` - Maximum concurrent zero-GPU jobs.
+    /// * `scheduler` - Scheduler strategy.
+    /// * `threshold` - GPU memory threshold (%).
     ///
     /// # Returns
     ///
     /// Owner metadata, executable path, and selected state paths without creating files.
-    pub(crate) fn new(mode: DaemonMode) -> Result<Self, String> {
+    pub(crate) fn new(
+        mode: DaemonMode,
+        gpu_indices: Vec<usize>,
+        interval: u32,
+        max_cpu_jobs: usize,
+        scheduler: SchedulerKind,
+        threshold: u32,
+    ) -> Result<Self, String> {
         let uid = Uid::effective();
         let owner = User::from_uid(uid)
             .map_err(|error| error.to_string())?
@@ -57,6 +85,13 @@ impl Runtime {
             owner_name: owner.name,
             executable: std::env::current_exe().map_err(|error| error.to_string())?,
             paths: RuntimePaths::select(mode == DaemonMode::User)?,
+            settings: DaemonSettings {
+                gpu_indices,
+                interval,
+                max_cpu_jobs,
+                scheduler,
+                threshold,
+            },
         })
     }
 
@@ -121,6 +156,13 @@ impl Runtime {
             owner_name: self.owner_name.clone(),
             pid: std::process::id(),
             version: APP_VERSION.into(),
+            protocol_version: PROTOCOL_VERSION,
+            schema_version: SCHEMA_VERSION,
+            gpu_indices: self.settings.gpu_indices.clone(),
+            interval: self.settings.interval,
+            max_cpu_jobs: self.settings.max_cpu_jobs,
+            scheduler: self.settings.scheduler,
+            threshold: self.settings.threshold,
             executable: self.executable.clone(),
             root: self.paths.root.clone(),
             db: self.paths.db.clone(),

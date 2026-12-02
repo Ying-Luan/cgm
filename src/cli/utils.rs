@@ -11,22 +11,6 @@ use crate::{
 /// Maximum job name length in Unicode characters.
 pub(super) const MAX_JOB_NAME_LENGTH: usize = 32;
 
-/// Format job IDs for display.
-///
-/// # Arguments
-///
-/// * `ids` - Job IDs to display.
-///
-/// # Returns
-///
-/// The IDs separated by commas.
-pub(super) fn format_ids(ids: &[usize]) -> String {
-    ids.iter()
-        .map(usize::to_string)
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
 /// Reject repeated job IDs before sending a request.
 ///
 /// # Arguments

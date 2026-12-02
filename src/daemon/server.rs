@@ -305,7 +305,7 @@ impl<'a> Handle<'a> {
     /// Response containing the new job details, or an error message on failure.
     fn handle_submit(&self, req: JobRequest, hold: bool) -> Response {
         match self.create_job(req, hold) {
-            Ok(job) => Response::Submit { job: Box::new(job) },
+            Ok(job) => Response::Submit { job },
             Err(message) => Response::Error { message },
         }
     }
@@ -365,7 +365,7 @@ impl<'a> Handle<'a> {
         };
 
         match self.create_job(request, hold) {
-            Ok(job) => Response::Rerun { job: Box::new(job) },
+            Ok(job) => Response::Rerun { job },
             Err(message) => Response::Error { message },
         }
     }
@@ -874,7 +874,7 @@ impl<'a> Handle<'a> {
     /// Complete details, or an error for lookup, permission, or database failure.
     fn handle_info(&self, id: usize) -> Response {
         match self.get_job_info(id) {
-            Ok(job) => Response::Info { job: Box::new(job) },
+            Ok(job) => Response::Info { job },
             Err(message) => Response::Error { message },
         }
     }

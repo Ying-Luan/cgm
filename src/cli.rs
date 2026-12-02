@@ -81,6 +81,12 @@ enum Commands {
             help = "Scheduling interval in seconds; defaults to config or 10"
         )]
         interval: Option<u32>,
+        /// Maximum concurrent jobs requesting zero GPUs
+        #[arg(
+            long,
+            help = "Maximum concurrent jobs requesting zero GPUs; 0 disables them, defaults to config or 4"
+        )]
+        max_cpu_jobs: Option<usize>,
         /// Scheduler strategy. Options: greedy, fifo
         #[arg(
             short,
@@ -436,9 +442,18 @@ pub(crate) fn run() {
             force,
             gpus,
             interval,
+            max_cpu_jobs,
             scheduler,
             threshold,
-        } => start::run(user, force, gpus, interval, scheduler, threshold),
+        } => start::run(
+            user,
+            force,
+            gpus,
+            interval,
+            max_cpu_jobs,
+            scheduler,
+            threshold,
+        ),
         Commands::Stop { force } => stop::run(force),
         Commands::Submit {
             allow_gpus,
@@ -721,6 +736,8 @@ mod tests {
             "--system",
             "--interval",
             "5",
+            "--max-cpu-jobs",
+            "0",
             "--scheduler",
             "fifo",
         ])
@@ -731,6 +748,7 @@ mod tests {
             force,
             gpus,
             interval,
+            max_cpu_jobs,
             scheduler,
             threshold,
         } = cli.command
@@ -742,6 +760,7 @@ mod tests {
         assert_eq!(force, false);
         assert!(gpus.is_none());
         assert_eq!(interval, Some(5));
+        assert_eq!(max_cpu_jobs, Some(0));
         assert_eq!(scheduler, Some(crate::types::SchedulerKind::Fifo));
         assert!(threshold.is_none());
     }

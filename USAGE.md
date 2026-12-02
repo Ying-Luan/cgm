@@ -44,6 +44,7 @@ cgm start [OPTIONS]
 | `--force` | `-f` | `false` | Recreate the database and delete default job logs | ` ` |
 | `--gpus <GPU_LIST>` | `-g <GPU_LIST>` | `all` | GPUs to manage, comma-separated (e.g., "0,1,2,3") or "all" for all GPUs | `start.gpus` |
 | `--interval <N>` | `-i <N>` | `10` | Scheduling interval in seconds | `start.interval` |
+| `--max-cpu-jobs <N>` | ` ` | `4` | Maximum concurrent jobs requesting zero GPUs; 0 disables them | `start.max_cpu_jobs` |
 | `--scheduler <NAME>` | `-s <NAME>` | `greedy` | Scheduler strategy. Options: greedy, fifo | `start.scheduler` |
 | `--threshold <N>` | `-t <N>` | `10` | GPU memory usage threshold (%). GPUs exceeding this are considered externally occupied | `start.threshold` |
 

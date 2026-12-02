@@ -10,7 +10,7 @@ use std::{
         net::{UnixListener, UnixStream},
     },
     path::Path,
-    process::exit,
+    process::{self, exit},
     sync::{Arc, atomic::AtomicBool, mpsc},
     thread,
     time::Duration,
@@ -22,9 +22,7 @@ use nix::{
     unistd::Pid,
 };
 
-use crate::{
-    db::DataBase, hardware::GpuManager, macros::green, runtime::Runtime, types::SchedulerKind,
-};
+use crate::{db::DataBase, hardware::GpuManager, macros::green, runtime::Runtime};
 
 use super::{control, executor::Executor, server::Server};
 
@@ -44,22 +42,11 @@ const ERROR: &str = "ERROR";
 ///
 /// * `listener` - Socket bound before initialization, retained through shutdown.
 /// * `runtime` - Startup mode, identity, and state paths.
-/// * `gpu_indices` - GPU index list managed by CGM
-/// * `interval` - Scheduling interval in seconds
-/// * `scheduler` - Scheduler strategy
-/// * `threshold` - GPU memory threshold (%)
 ///
 /// # Returns
 ///
 /// Success in the parent only after initialization and readiness acknowledgement.
-pub(crate) fn start_daemon(
-    listener: UnixListener,
-    runtime: Runtime,
-    gpu_indices: Vec<usize>,
-    interval: u32,
-    scheduler: SchedulerKind,
-    threshold: u32,
-) -> Result<(), String> {
+pub(crate) fn start_daemon(listener: UnixListener, runtime: Runtime) -> Result<(), String> {
     let open_log = |path: &Path| {
         File::options()
             .create(true)
@@ -101,15 +88,7 @@ pub(crate) fn start_daemon(
                 exit(1);
             }
 
-            run_daemon(
-                child,
-                listener,
-                runtime,
-                gpu_indices,
-                interval,
-                scheduler,
-                threshold,
-            )
+            run_daemon(child, listener, runtime)
         }
     }
 }
@@ -156,20 +135,8 @@ fn wait_for_daemon(mut parent: UnixStream) -> Result<(), String> {
 /// * `child` - Child side of the startup handshake.
 /// * `listener` - Socket held until shutdown.
 /// * `runtime` - Startup information.
-/// * `gpu_indices` - GPU IDs managed by CGM.
-/// * `interval` - Scheduling interval in seconds.
-/// * `scheduler` - Scheduler strategy.
-/// * `threshold` - GPU memory threshold (%).
-fn run_daemon(
-    mut child: UnixStream,
-    listener: UnixListener,
-    runtime: Runtime,
-    gpu_indices: Vec<usize>,
-    interval: u32,
-    scheduler: SchedulerKind,
-    threshold: u32,
-) -> ! {
-    if writeln!(child, "{}", std::process::id()).is_err() {
+fn run_daemon(mut child: UnixStream, listener: UnixListener, runtime: Runtime) -> ! {
+    if writeln!(child, "{}", process::id()).is_err() {
         exit(1);
     }
 
@@ -180,7 +147,10 @@ fn run_daemon(
             .unwrap()
             .recover_running()
             .map_err(|error| format!("Failed to recover running jobs: {error}"))?;
-        let gpu_pool = GpuManager::new(gpu_indices, threshold);
+        let gpu_pool = GpuManager::new(
+            runtime.settings.gpu_indices.clone(),
+            runtime.settings.threshold,
+        );
 
         Ok::<_, String>((db, gpu_pool))
     });
@@ -209,9 +179,19 @@ fn run_daemon(
     let stopping = Arc::new(AtomicBool::new(false));
     let stopped = Arc::new(AtomicBool::new(false));
 
-    let server = Server::new(
+    let executor = Executor::new(
         Arc::clone(&db),
         Arc::clone(&gpu_pool),
+        runtime.settings.interval,
+        runtime.settings.max_cpu_jobs,
+        runtime.settings.scheduler.into(),
+        events,
+        Arc::clone(&stopping),
+        Arc::clone(&stopped),
+    );
+    let server = Server::new(
+        db,
+        gpu_pool,
         runtime,
         listener,
         sender.clone(),
@@ -221,15 +201,6 @@ fn run_daemon(
 
     // Start the executor thread.
     let (begin, ready_to_run) = mpsc::channel();
-    let executor = Executor::new(
-        db,
-        gpu_pool,
-        interval,
-        scheduler.into(),
-        events,
-        Arc::clone(&stopping),
-        Arc::clone(&stopped),
-    );
     let executor = match thread::Builder::new()
         .name("cgm-executor".into())
         .spawn(move || {
@@ -278,11 +249,7 @@ fn run_daemon(
 
     println!(
         "{}",
-        green!(
-            "Daemon started successfully with PID: {} and scheduler: {:?}",
-            std::process::id(),
-            scheduler
-        )
+        green!("Daemon started successfully with PID: {}", process::id())
     );
 
     if let Err(error) = server.run() {

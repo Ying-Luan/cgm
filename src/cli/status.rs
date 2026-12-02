@@ -4,7 +4,7 @@
 
 use std::process::exit;
 
-use crate::{monitor::show_status, runtime::socket};
+use crate::{client, hardware::get_gpu_info, monitor::show_status, runtime::socket};
 
 use super::utils::exit_with_error;
 
@@ -22,5 +22,13 @@ pub(super) fn run(quiet: bool) {
         };
         exit(code);
     }
-    show_status().unwrap_or_else(|error| exit_with_error(&error));
+
+    let (gpus_status, daemon) = match client::query_gpu_status() {
+        Ok(result) => result,
+        Err(_) if !socket::occupied() => exit_with_error("Daemon is not running"),
+        Err(error) => exit_with_error(&error),
+    };
+    let gpu_infos = get_gpu_info();
+
+    show_status(&daemon, &gpus_status, &gpu_infos);
 }

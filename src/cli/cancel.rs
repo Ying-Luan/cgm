@@ -2,9 +2,9 @@
 //!
 //! Send cancel request to daemon.
 
-use crate::{cli::utils::require_daemon, client::cancel_job, macros::green};
+use crate::{cli::utils::require_daemon, client::cancel_job, macros::green, utils::format_ids};
 
-use super::utils::{exit_with_error, format_ids, validate_job_ids};
+use super::utils::{exit_with_error, validate_job_ids};
 
 /// Cancel job
 ///

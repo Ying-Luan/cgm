@@ -27,6 +27,7 @@ use super::utils::exit_with_error;
 /// * `force` - Force start, deletes old database
 /// * `gpus` - Optional GPU list managed by CGM, comma-separated (e.g. "0,1,2,3") or "all" for all GPUs
 /// * `interval` - Optional scheduling interval in seconds
+/// * `max_cpu_jobs` - Optional maximum number of concurrent zero-GPU jobs
 /// * `scheduler` - Optional scheduler strategy
 /// * `threshold` - Optional GPU memory threshold (%), above this value considered externally occupied
 pub(super) fn run(
@@ -34,6 +35,7 @@ pub(super) fn run(
     force: bool,
     gpus: Option<GpuSelection>,
     interval: Option<u32>,
+    max_cpu_jobs: Option<usize>,
     scheduler: Option<SchedulerKind>,
     threshold: Option<u32>,
 ) {
@@ -68,23 +70,8 @@ pub(super) fn run(
         exit_with_error(&format!("Failed to bind daemon socket: {}", error));
     });
 
-    let config = merge_config(gpus, interval, scheduler, threshold)
+    let config = merge_config(gpus, interval, max_cpu_jobs, scheduler, threshold)
         .unwrap_or_else(|error| exit_with_error(&error));
-    let runtime = Runtime::new(if user {
-        DaemonMode::User
-    } else {
-        DaemonMode::System
-    })
-    .unwrap_or_else(|error| exit_with_error(&error));
-    runtime
-        .secure()
-        .unwrap_or_else(|error| exit_with_error(&error));
-    let paths = &runtime.paths;
-
-    // Rebuild only when explicitly requested.
-    if force {
-        force_cleanup(paths).unwrap_or_else(|error| exit_with_error(&error));
-    }
 
     // Parse gpus string "0,1,2,3" -> vec![0, 1, 2, 3]
     let gpu_indices: Vec<usize> = {
@@ -101,23 +88,36 @@ pub(super) fn run(
                 .collect(),
         }
     };
-
     if gpu_indices.is_empty() {
         exit_with_error("No valid GPU indices provided.");
     } else {
         println!("{}", green!("Managing GPUs: {:?}", gpu_indices));
     }
 
-    // Start daemon
-    start_daemon(
-        listener,
-        runtime,
+    let runtime = Runtime::new(
+        if user {
+            DaemonMode::User
+        } else {
+            DaemonMode::System
+        },
         gpu_indices,
         config.interval.value,
+        config.max_cpu_jobs.value,
         config.scheduler.value,
         config.threshold.value,
     )
     .unwrap_or_else(|error| exit_with_error(&error));
+    runtime
+        .secure()
+        .unwrap_or_else(|error| exit_with_error(&error));
+
+    // Rebuild only when explicitly requested.
+    if force {
+        force_cleanup(&runtime.paths).unwrap_or_else(|error| exit_with_error(&error));
+    }
+
+    // Start daemon
+    start_daemon(listener, runtime).unwrap_or_else(|error| exit_with_error(&error));
     println!("{}", green!("Daemon started successfully."));
 }
 
@@ -201,6 +201,7 @@ fn remove_job_logs(log_dir: &Path) -> Result<(), String> {
 ///
 /// * `gpus` - Optional GPU list managed by CGM, comma-separated (e.g. "0,1,2,3") or "all" for all GPUs
 /// * `interval` - Optional scheduling interval in seconds
+/// * `max_cpu_jobs` - Optional maximum number of concurrent zero-GPU jobs
 /// * `scheduler` - Optional scheduler strategy
 /// * `threshold` - Optional GPU memory threshold (%)
 ///
@@ -210,6 +211,7 @@ fn remove_job_logs(log_dir: &Path) -> Result<(), String> {
 fn merge_config(
     gpus: Option<GpuSelection>,
     interval: Option<u32>,
+    max_cpu_jobs: Option<usize>,
     scheduler: Option<SchedulerKind>,
     threshold: Option<u32>,
 ) -> Result<EffectiveStartConfig, String> {
@@ -219,6 +221,9 @@ fn merge_config(
     }
     if let Some(interval) = interval {
         config.start.interval.value = interval;
+    }
+    if let Some(max_cpu_jobs) = max_cpu_jobs {
+        config.start.max_cpu_jobs.value = max_cpu_jobs;
     }
     if let Some(scheduler) = scheduler {
         config.start.scheduler.value = scheduler;

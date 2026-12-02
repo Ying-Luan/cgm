@@ -44,6 +44,7 @@ cgm start [OPTIONS]
 | `--force` | `-f` | `false` | 重建数据库并删除默认任务日志 | ` ` |
 | `--gpus <GPU_LIST>` | `-g <GPU_LIST>` | `all` | 指定 CGM 管理的 GPU 列表，逗号分隔，如 "0,1,2,3" 或 "all" 表示全部 GPU | `start.gpus` |
 | `--interval <N>` | `-i <N>` | `10` | 设置调度间隔（秒） | `start.interval` |
+| `--max-cpu-jobs <N>` | ` ` | `4` | 零 GPU 任务的最大并发数；0 禁止启动此类任务 | `start.max_cpu_jobs` |
 | `--scheduler <NAME>` | `-s <NAME>` | `greedy` | 指定调度策略。可选值：greedy、fifo | `start.scheduler` |
 | `--threshold <N>` | `-t <N>` | `10` | 设置 GPU 内存使用率阈值(%)。超过此值认为被外部占用 | `start.threshold` |
 

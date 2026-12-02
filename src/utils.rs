@@ -1,5 +1,21 @@
 //! Shared helper functions.
 
+/// Format IDs for display.
+///
+/// # Arguments
+///
+/// * `ids` - IDs to display.
+///
+/// # Returns
+///
+/// The IDs separated by commas.
+pub(crate) fn format_ids(ids: &[usize]) -> String {
+    ids.iter()
+        .map(usize::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Parse a comma-separated ID list.
 ///
 /// # Arguments

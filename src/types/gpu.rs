@@ -101,9 +101,9 @@ pub(crate) enum GpuState {
     Error,
 }
 
-/// GPU info struct
+/// GPU status tracked by the daemon.
 #[derive(Clone, Serialize, Deserialize)]
-pub(crate) struct GpuInfo {
+pub(crate) struct GpuStatus {
     /// GPU index
     pub(crate) id: usize,
     /// GPU state
@@ -114,8 +114,8 @@ pub(crate) struct GpuInfo {
     pub(crate) job_id: Option<usize>,
 }
 
-/// GPU info struct for printing
-pub(crate) struct GpuPrintInfo {
+/// GPU device information queried from NVML.
+pub(crate) struct GpuInfo {
     /// GPU index
     pub(crate) id: usize,
     /// GPU name

@@ -10,7 +10,7 @@ use crate::constants::PROTOCOL_VERSION;
 
 use super::{
     daemon::DaemonInfo,
-    gpu::{GpuInfo, GpuSelection},
+    gpu::{GpuSelection, GpuStatus},
     job::{JobInfo, JobPrintInfo, JobRequest, JobStatus},
 };
 
@@ -123,12 +123,12 @@ pub(crate) enum Response {
     /// Submit job success response
     Submit {
         /// Persisted details of the newly submitted job.
-        job: Box<JobInfo>,
+        job: JobInfo,
     },
     /// Rerun job success response
     Rerun {
         /// Persisted details of the new job, not the source job.
-        job: Box<JobInfo>,
+        job: JobInfo,
     },
     /// Hold jobs response.
     Hold,
@@ -144,7 +144,7 @@ pub(crate) enum Response {
     /// Query GPU status response
     Status {
         /// GPU info list
-        gpus: Vec<GpuInfo>,
+        gpus: Vec<GpuStatus>,
         /// Basic daemon metadata.
         daemon: DaemonInfo,
     },
@@ -158,7 +158,7 @@ pub(crate) enum Response {
     /// Complete job details response.
     Info {
         /// Persisted job details and prerequisite IDs.
-        job: Box<JobInfo>,
+        job: JobInfo,
     },
     /// Log path response
     Log {

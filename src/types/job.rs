@@ -7,6 +7,7 @@ use std::{collections::HashMap, path::Path};
 use comfy_table::Color;
 use nix::unistd::{Uid, User};
 use serde::{Deserialize, Serialize};
+use serde_with::{FromInto, serde_as};
 
 use crate::constants::{JOB_LOG_FILE_PREFIX, JOB_LOG_FILE_SUFFIX};
 
@@ -165,6 +166,7 @@ pub(crate) struct JobPrintInfo {
 }
 
 /// Complete job details.
+#[serde_as]
 #[derive(Serialize, Deserialize)]
 pub(crate) struct JobInfo {
     /// Job ID.
@@ -173,6 +175,9 @@ pub(crate) struct JobInfo {
     pub(crate) name: Option<String>,
     /// Job status.
     pub(crate) status: JobStatus,
+    /// Owning user UID.
+    #[serde_as(as = "FromInto<u32>")]
+    pub(crate) uid: Uid,
     /// Submitting user.
     pub(crate) username: String,
     /// Saved command arguments.
@@ -217,6 +222,7 @@ impl JobInfo {
             id: job.id,
             name: job.name,
             status: job.status,
+            uid: job.uid,
             username: job.username,
             command: job.command,
             allowed_gpus: job.allowed_gpus,

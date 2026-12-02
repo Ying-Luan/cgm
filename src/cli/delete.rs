@@ -8,9 +8,10 @@ use crate::{
     client::delete_job,
     macros::green,
     types::{DeleteTarget, JobStatus},
+    utils::format_ids,
 };
 
-use super::utils::{exit_with_error, format_ids, require_daemon, validate_job_ids};
+use super::utils::{exit_with_error, require_daemon, validate_job_ids};
 
 /// Delete job
 ///

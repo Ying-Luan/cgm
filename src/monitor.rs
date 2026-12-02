@@ -1,16 +1,14 @@
 //! Status monitor module
 //!
-//! Query and display daemon/GPU status; render supplied job lists and details.
+//! Display supplied daemon/GPU status, job lists, and details.
 
 use comfy_table::{Cell, Table, presets::NOTHING};
 use time::{OffsetDateTime, UtcOffset, macros::format_description};
 
 use crate::{
-    client,
-    hardware::get_gpu_info,
     macros::{green, yellow},
-    runtime::socket,
-    types::{JobInfo, JobPrintInfo},
+    types::{DaemonInfo, GpuInfo, GpuStatus, JobInfo, JobPrintInfo},
+    utils::format_ids,
 };
 
 /// Format Unix timestamp to YYYY-MM-DD HH:MM:SS string
@@ -93,18 +91,14 @@ fn truncate_command(mut command: String, max_length: usize) -> String {
 
 /// Display status dashboard
 ///
-/// # Returns
+/// # Arguments
 ///
-/// Success after displaying status, or a communication/query error.
-pub(crate) fn show_status() -> Result<(), String> {
+/// * `daemon` - Daemon metadata and settings.
+/// * `gpus_status` - GPU states reported by the daemon.
+/// * `gpu_infos` - Locally queried GPU information.
+pub(crate) fn show_status(daemon: &DaemonInfo, gpus_status: &[GpuStatus], gpu_infos: &[GpuInfo]) {
     // Display daemon status
     println!("--- CGM Status ---");
-
-    let (gpus_status, daemon) = match client::query_gpu_status() {
-        Ok(result) => result,
-        Err(_) if !socket::occupied() => return Err("Daemon is not running".into()),
-        Err(error) => return Err(error),
-    };
 
     println!("Daemon: {}", green!("{}", daemon.state));
     println!("Mode: {}", daemon.mode);
@@ -114,7 +108,21 @@ pub(crate) fn show_status() -> Result<(), String> {
         daemon.owner_uid
     );
     println!("PID: {}", daemon.pid);
-    println!("Version: {}", daemon.version.escape_debug());
+    println!("CGM Version: {}", daemon.version.escape_debug());
+    println!("Protocol Version: {}", daemon.protocol_version);
+    println!("Database Schema Version: {}", daemon.schema_version);
+    println!(
+        "Managed GPUs: {}",
+        if daemon.gpu_indices.is_empty() {
+            "-".to_string()
+        } else {
+            format_ids(&daemon.gpu_indices)
+        }
+    );
+    println!("Interval: {}s", daemon.interval);
+    println!("Max CPU Jobs: {}", daemon.max_cpu_jobs);
+    println!("Scheduler: {}", daemon.scheduler);
+    println!("GPU Memory Threshold: {}%", daemon.threshold);
     println!(
         "Executable: {}",
         daemon.executable.display().to_string().escape_debug()
@@ -142,8 +150,6 @@ pub(crate) fn show_status() -> Result<(), String> {
 
     // Display GPU info
     println!("\n--- GPU Info ---");
-    let gpu_infos = get_gpu_info();
-
     if gpu_infos.is_empty() {
         println!("{}", yellow!("No NVIDIA GPUs found."));
     } else {
@@ -171,7 +177,7 @@ pub(crate) fn show_status() -> Result<(), String> {
 
             table.add_row(vec![
                 gpu.id.to_string(),
-                gpu.name,
+                gpu.name.clone(),
                 format!(
                     "{:.1} / {:.1} GB",
                     gpu.memory_used as f64 / (1024.0 * 1024.0 * 1024.0),
@@ -187,8 +193,6 @@ pub(crate) fn show_status() -> Result<(), String> {
 
         println!("{table}");
     }
-
-    Ok(())
 }
 
 /// Display all persisted job fields in database column order, then dependencies.
@@ -216,7 +220,7 @@ pub(crate) fn show_job_info(job: &JobInfo, show_env: bool) {
     println!("{:<24}{}", "ID:", job.id);
     println!("{:<24}{}", "Name:", job.name.as_deref().unwrap_or("-"));
     println!("{:<24}{}", "Status:", job.status.as_str());
-    println!("{:<24}{}", "Username:", job.username);
+    println!("{:<24}{} (UID {})", "Owner:", job.username, job.uid);
     println!("{:<24}{}", "Command:", job.command.join(" "));
     println!("{:<24}{}", "Allowed GPUs:", job.allowed_gpus);
     println!(

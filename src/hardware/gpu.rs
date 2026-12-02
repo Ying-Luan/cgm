@@ -8,13 +8,13 @@ use nvml_wrapper::Nvml;
 
 use crate::{
     macros::red,
-    types::{GpuInfo, GpuPrintInfo, GpuSelection, GpuState},
+    types::{GpuInfo, GpuSelection, GpuState, GpuStatus},
 };
 
 /// GPU manager struct
 pub(crate) struct GpuManager {
     /// GPU info list
-    gpus: Vec<GpuInfo>,
+    gpus: Vec<GpuStatus>,
     /// GPU memory usage threshold, above this value considered externally occupied
     threshold: u32,
     /// NVML instance
@@ -33,14 +33,15 @@ impl GpuManager {
     /// * `threshold` - GPU memory threshold (%)
     pub(crate) fn new(gpu_indices: Vec<usize>, threshold: u32) -> GpuPool {
         let nvml = Nvml::init().expect("Failed to initialize NVML");
-        let device_count = nvml
-            .device_count()
-            .expect("Failed to query NVML device count") as usize;
+        // GPU IDs are already validated during startup.
+        // let device_count = nvml
+        //     .device_count()
+        //     .expect("Failed to query NVML device count") as usize;
 
-        let gpus: Vec<GpuInfo> = gpu_indices
+        let gpus: Vec<GpuStatus> = gpu_indices
             .into_iter()
-            .filter(|&id| id < device_count)
-            .map(|id| GpuInfo {
+            // .filter(|&id| id < device_count)
+            .map(|id| GpuStatus {
                 id,
                 state: GpuState::Idle,
                 pid: None,
@@ -93,7 +94,7 @@ impl GpuManager {
     /// # Returns
     ///
     /// GPU mutable reference, None if not found
-    fn get_gpu_mut(&mut self, id: usize) -> Option<&mut GpuInfo> {
+    fn get_gpu_mut(&mut self, id: usize) -> Option<&mut GpuStatus> {
         self.gpus.iter_mut().find(|g| g.id == id)
     }
 
@@ -152,7 +153,7 @@ impl GpuManager {
     /// # Returns
     ///
     /// Cloned copy of GPU info list
-    pub(crate) fn get_all_status(&self) -> Vec<GpuInfo> {
+    pub(crate) fn get_all_status(&self) -> Vec<GpuStatus> {
         self.gpus.clone()
     }
 
@@ -282,7 +283,7 @@ impl GpuManager {
 /// # Returns
 ///
 /// GPU info list, empty vector on failure
-pub(crate) fn get_gpu_info() -> Vec<GpuPrintInfo> {
+pub(crate) fn get_gpu_info() -> Vec<GpuInfo> {
     let nvml = match Nvml::init() {
         Ok(n) => n,
         Err(e) => {
@@ -307,7 +308,7 @@ pub(crate) fn get_gpu_info() -> Vec<GpuPrintInfo> {
                 .unwrap_or(0);
             let util = device.utilization_rates().ok()?;
 
-            Some(GpuPrintInfo {
+            Some(GpuInfo {
                 id: i,
                 name,
                 memory_used: memory_info.used,

@@ -25,7 +25,6 @@ use nix::{
 };
 
 use crate::{
-    constants::MAX_CPU_JOBS,
     db::DbPool,
     hardware::GpuPool,
     types::{Job, JobStatus},
@@ -192,8 +191,9 @@ fn terminate(pids: &[u32], grace: Duration) -> Result<(), String> {
 ///
 /// * `pending` - Pending jobs to filter in-place.
 /// * `running` - Number of CPU-only jobs currently running.
-fn limit_cpu_jobs(pending: &mut Vec<Job>, running: usize) {
-    let mut slots = MAX_CPU_JOBS.saturating_sub(running);
+/// * `max_cpu_jobs` - Maximum number of concurrent CPU-only jobs.
+fn limit_cpu_jobs(pending: &mut Vec<Job>, running: usize, max_cpu_jobs: usize) {
+    let mut slots = max_cpu_jobs.saturating_sub(running);
     pending.retain(|job| {
         if job.required_gpus != 0 {
             true
@@ -349,6 +349,8 @@ pub(super) struct Executor {
     tasks: HashMap<usize, Task>,
     /// Scheduling interval.
     interval: Duration,
+    /// Maximum number of concurrent zero-GPU jobs.
+    max_cpu_jobs: usize,
 }
 
 impl Executor {
@@ -359,6 +361,7 @@ impl Executor {
     /// * `db` - Shared database.
     /// * `gpu_pool` - GPU manager.
     /// * `interval` - Seconds between scheduling cycles.
+    /// * `max_cpu_jobs` - Maximum number of concurrent zero-GPU jobs.
     /// * `scheduler` - Scheduler algorithm.
     /// * `events` - Sole receiver of control events.
     /// * `stopping` - Whether the executor is stopping.
@@ -371,6 +374,7 @@ impl Executor {
         db: DbPool,
         gpu_pool: GpuPool,
         interval: u32,
+        max_cpu_jobs: usize,
         scheduler: Box<dyn Scheduler>,
         events: Receiver<Event>,
         stopping: Arc<AtomicBool>,
@@ -385,6 +389,7 @@ impl Executor {
             stopped,
             tasks: HashMap::new(),
             interval: Duration::from_secs(u64::from(interval)),
+            max_cpu_jobs,
         }
     }
 
@@ -457,7 +462,7 @@ impl Executor {
             .get_jobs_by_status(JobStatus::Pending)
             .unwrap_or_default();
         let running_cpu = self.tasks.values().filter(|task| task.cpu_only).count();
-        limit_cpu_jobs(&mut pending, running_cpu);
+        limit_cpu_jobs(&mut pending, running_cpu, self.max_cpu_jobs);
         let mut launch =
             |job, gpus| launch_job(job, gpus, &self.db, &self.gpu_pool, &mut self.tasks);
         self.scheduler

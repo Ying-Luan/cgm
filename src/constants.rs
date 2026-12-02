@@ -36,12 +36,9 @@ pub(crate) const SOCKET_NAME: &[u8] = b"cgm.daemon";
 /// Installation instructions linked from startup errors.
 pub(crate) const INSTALL_GUIDE_URL: &str = "https://github.com/Ying-Luan/cgm#installation";
 
-/// Maximum number of concurrent jobs that do not request GPUs.
-pub(crate) const MAX_CPU_JOBS: usize = 4;
-
 /// Application version.
 pub(crate) const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Version of the socket protocol.
 pub(crate) const PROTOCOL_VERSION: u32 = 2;
-/// Current database schema version.
+/// Database schema version.
 pub(crate) const SCHEMA_VERSION: u32 = 2;

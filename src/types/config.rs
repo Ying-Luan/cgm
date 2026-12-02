@@ -49,6 +49,8 @@ pub(crate) struct StartConfig {
     pub(crate) gpus: Option<String>,
     /// Scheduling interval in seconds.
     pub(crate) interval: Option<u32>,
+    /// Maximum concurrent jobs requesting zero GPUs.
+    pub(crate) max_cpu_jobs: Option<usize>,
     /// Scheduling strategy.
     pub(crate) scheduler: Option<SchedulerKind>,
     /// External GPU occupation threshold.
@@ -75,81 +77,53 @@ impl Config {
     /// # Arguments
     ///
     /// * `effective` - The effective configuration to which the fields will be applied.
-    /// * `source` - The source layer of this configuration.
-    pub(crate) fn apply_to(
-        &self,
-        effective: &mut EffectiveConfig,
-        source: Source,
-    ) -> Result<(), String> {
+    ///
+    /// # Returns
+    ///
+    /// Success after applying the values, or an error message.
+    pub(crate) fn apply_to(&self, effective: &mut EffectiveConfig) -> Result<(), String> {
         if let Some(list) = &self.list {
             if let Some(command_length) = list.command_length {
-                effective.list.command_length = WithSource {
-                    value: command_length,
-                    source,
-                };
+                effective.list.command_length = WithSource::config(command_length);
             }
             if let Some(limit) = list.limit {
-                effective.list.limit = WithSource {
-                    value: limit,
-                    source,
-                };
+                effective.list.limit = WithSource::config(limit);
             }
         }
         if let Some(rerun) = &self.rerun
             && let Some(detach) = rerun.detach
         {
-            effective.rerun.detach = WithSource {
-                value: detach,
-                source,
-            };
+            effective.rerun.detach = WithSource::config(detach);
         }
         if let Some(start) = &self.start {
             if let Some(gpus) = &start.gpus {
-                effective.start.gpus = WithSource {
-                    value: gpus.parse()?,
-                    source,
-                };
+                effective.start.gpus = WithSource::config(gpus.parse()?);
             }
             if let Some(interval) = start.interval {
-                effective.start.interval = WithSource {
-                    value: interval,
-                    source,
-                };
+                effective.start.interval = WithSource::config(interval);
+            }
+            if let Some(max_cpu_jobs) = start.max_cpu_jobs {
+                effective.start.max_cpu_jobs = WithSource::config(max_cpu_jobs);
             }
             if let Some(scheduler) = start.scheduler {
-                effective.start.scheduler = WithSource {
-                    value: scheduler,
-                    source,
-                };
+                effective.start.scheduler = WithSource::config(scheduler);
             }
             if let Some(threshold) = start.threshold {
-                effective.start.threshold = WithSource {
-                    value: threshold,
-                    source,
-                };
+                effective.start.threshold = WithSource::config(threshold);
             }
         }
         if let Some(submit) = &self.submit {
             if let Some(allow_gpus) = &submit.allow_gpus {
-                effective.submit.allow_gpus = WithSource {
-                    value: allow_gpus.parse()?,
-                    source,
-                };
+                effective.submit.allow_gpus = WithSource::config(allow_gpus.parse()?);
             }
             if let Some(detach) = submit.detach {
-                effective.submit.detach = WithSource {
-                    value: detach,
-                    source,
-                };
+                effective.submit.detach = WithSource::config(detach);
             }
             if let Some(required_gpus) = submit.required_gpus {
-                effective.submit.required_gpus = WithSource {
-                    value: required_gpus,
-                    source,
-                };
+                effective.submit.required_gpus = WithSource::config(required_gpus);
             }
             if let Some(tty) = submit.tty {
-                effective.submit.tty = WithSource { value: tty, source };
+                effective.submit.tty = WithSource::config(tty);
             }
         }
 
@@ -170,6 +144,7 @@ impl From<&EffectiveConfig> for Config {
             start: Some(StartConfig {
                 gpus: Some(effective.start.gpus.value.to_string()),
                 interval: Some(effective.start.interval.value),
+                max_cpu_jobs: Some(effective.start.max_cpu_jobs.value),
                 scheduler: Some(effective.start.scheduler.value),
                 threshold: Some(effective.start.threshold.value),
             }),
@@ -188,27 +163,15 @@ impl From<&EffectiveConfig> for Config {
 pub(crate) enum Source {
     /// Built-in default.
     BuiltIn,
-    /// System-wide configuration file.
-    System,
-    /// Current user's configuration file.
-    User,
+    /// Selected configuration file.
+    Config,
 }
 
 impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::BuiltIn => write!(f, "built-in"),
-            Self::System => write!(f, "system"),
-            Self::User => write!(f, "user"),
-        }
-    }
-}
-
-impl From<ConfigScope> for Source {
-    fn from(scope: ConfigScope) -> Self {
-        match scope {
-            ConfigScope::System => Self::System,
-            ConfigScope::User => Self::User,
+            Self::Config => write!(f, "config"),
         }
     }
 }
@@ -224,10 +187,34 @@ pub(crate) struct WithSource<T> {
 
 impl<T> WithSource<T> {
     /// Create a value tracked to the built-in default source.
+    ///
+    /// # Arguments
+    ///
+    /// * `value` - The built-in default value.
+    ///
+    /// # Returns
+    ///
+    /// The value tagged with the built-in source.
     pub(crate) fn builtin(value: T) -> Self {
         Self {
             value,
             source: Source::BuiltIn,
+        }
+    }
+
+    /// Create a value tracked to the selected configuration file.
+    ///
+    /// # Arguments
+    ///
+    /// * `value` - The value from the configuration file.
+    ///
+    /// # Returns
+    ///
+    /// The value tagged with the configuration source.
+    pub(crate) fn config(value: T) -> Self {
+        Self {
+            value,
+            source: Source::Config,
         }
     }
 }
@@ -285,6 +272,8 @@ pub(crate) struct EffectiveStartConfig {
     pub(crate) gpus: WithSource<GpuSelection>,
     /// Scheduling interval in seconds.
     pub(crate) interval: WithSource<u32>,
+    /// Maximum concurrent jobs requesting zero GPUs.
+    pub(crate) max_cpu_jobs: WithSource<usize>,
     /// Scheduling strategy.
     pub(crate) scheduler: WithSource<SchedulerKind>,
     /// External GPU occupation threshold.
@@ -317,6 +306,7 @@ impl Default for EffectiveConfig {
             start: EffectiveStartConfig {
                 gpus: WithSource::builtin(GpuSelection::All),
                 interval: WithSource::builtin(10),
+                max_cpu_jobs: WithSource::builtin(4),
                 scheduler: WithSource::builtin(SchedulerKind::Greedy),
                 threshold: WithSource::builtin(10),
             },

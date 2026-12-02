@@ -12,7 +12,7 @@ use nix::unistd::Uid;
 use crate::{
     runtime::{Access, connection_uid, socket},
     types::{
-        DaemonInfo, DeleteTarget, Envelope, GpuInfo, GpuSelection, JobInfo, JobPrintInfo,
+        DaemonInfo, DeleteTarget, Envelope, GpuSelection, GpuStatus, JobInfo, JobPrintInfo,
         JobRequest, Request, RerunContext, Response,
     },
 };
@@ -107,7 +107,7 @@ pub(crate) fn stop(force: bool) -> Result<(), String> {
 /// * `String` - Error message on failure
 pub(crate) fn submit_job(request: JobRequest, hold: bool) -> Result<JobInfo, String> {
     match send_request(Request::Submit { job: request, hold })? {
-        Response::Submit { job } => Ok(*job),
+        Response::Submit { job } => Ok(job),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),
     }
@@ -153,7 +153,7 @@ pub(crate) fn rerun_job(
         dependencies,
         hold,
     })? {
-        Response::Rerun { job } => Ok(*job),
+        Response::Rerun { job } => Ok(job),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),
     }
@@ -237,9 +237,9 @@ pub(crate) fn delete_job(target: DeleteTarget, preview: bool) -> Result<Vec<usiz
 ///
 /// # Returns
 ///
-/// * `Vec<GpuInfo>` - GPU info list
+/// * `Vec<GpuStatus>` - GPU status list
 /// * `String` - Error message
-pub(crate) fn query_gpu_status() -> Result<(Vec<GpuInfo>, DaemonInfo), String> {
+pub(crate) fn query_gpu_status() -> Result<(Vec<GpuStatus>, DaemonInfo), String> {
     match send_request(Request::Status)? {
         Response::Status { gpus, daemon } => Ok((gpus, daemon)),
         Response::Error { message } => Err(message),
@@ -280,7 +280,7 @@ pub(crate) fn list_jobs(
 /// The saved job details, including environment variables and directory.
 pub(crate) fn get_job_info(id: usize) -> Result<JobInfo, String> {
     match send_request(Request::Info { id })? {
-        Response::Info { job } => Ok(*job),
+        Response::Info { job } => Ok(job),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),
     }

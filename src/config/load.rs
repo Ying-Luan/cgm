@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use nix::unistd::Uid;
 
-use crate::types::{Config, ConfigScope, EffectiveConfig, Source};
+use crate::types::{Config, ConfigScope, EffectiveConfig};
 
 use super::{path::config_path, validate::validate_config};
 
@@ -29,7 +29,7 @@ pub(crate) fn load_effective() -> Result<EffectiveConfig, String> {
 pub(super) fn load_scope_effective(scope: ConfigScope) -> Result<EffectiveConfig, String> {
     let mut effective = EffectiveConfig::default();
     if let Some(config) = read_config(&config_path(scope)?)? {
-        config.apply_to(&mut effective, Source::from(scope))?;
+        config.apply_to(&mut effective)?;
     }
 
     Ok(effective)

@@ -2,9 +2,9 @@
 //!
 //! Release held jobs
 
-use crate::{client::release_jobs, macros::green};
+use crate::{client::release_jobs, macros::green, utils::format_ids};
 
-use super::utils::{exit_with_error, format_ids, require_daemon, validate_job_ids};
+use super::utils::{exit_with_error, require_daemon, validate_job_ids};
 
 /// Release held jobs.
 ///
