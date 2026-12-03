@@ -42,6 +42,7 @@ cgm/
 │   ├── cli.rs               # CLI module entry, defines command structure
 │   ├── cli/
 │   │   ├── cancel.rs        # cgm cancel
+│   │   ├── completion.rs    # cgm completion
 │   │   ├── config.rs        # cgm config
 │   │   ├── delete.rs        # cgm delete
 │   │   ├── hold.rs          # cgm hold
@@ -139,6 +140,8 @@ curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Lua
 curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | sudo CGM_INSTALL_MODE=system CGM_MIRROR=github bash
 ```
 
+Bash completion is installed by default when possible. To skip it, append `-s -- --no-completion` to the `bash` command in the pipeline.
+
 ### Install with cargo
 
 ```bash
@@ -156,6 +159,7 @@ git clone https://github.com/Ying-Luan/cgm.git
 cd cgm
 make install MODE=user
 # Or: make install MODE=system
+# Skip Bash completion: make install MODE=user COMPLETION=0
 ```
 
 Method 2: Manual build

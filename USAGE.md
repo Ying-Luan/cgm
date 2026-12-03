@@ -301,3 +301,13 @@ cgm config path [OPTIONS]
 ### Precedence
 
 Runtime precedence is: explicit command-line option > the selected configuration file > built-in default.
+
+## Shell Completion
+
+```bash
+cgm completion <SHELL> [OPTIONS]
+```
+
+| Option | Short | Default | Description | Config Key |
+| ------ | ----- | ------- | ----------- | --- |
+| `--install <SCOPE>` | ` ` | ` ` | Install for `user` or `system`; otherwise write to stdout | ` ` |

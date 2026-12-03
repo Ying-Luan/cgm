@@ -3,6 +3,7 @@
 //! Supports start, stop, submit, status and other subcommands.
 
 mod cancel;
+mod completion;
 mod config;
 mod delete;
 mod hold;
@@ -195,7 +196,7 @@ enum Commands {
     /// Rerun an existing job as a new job
     Rerun {
         /// Source job ID
-        #[arg(help = "Source job ID")]
+        #[arg(required = true, help = "Source job ID")]
         id: usize,
         /// Comma-separated GPU IDs this job may use
         #[arg(
@@ -398,7 +399,7 @@ enum Commands {
     /// View complete job information
     Info {
         /// Job ID
-        #[arg(help = "Job ID")]
+        #[arg(required = true, help = "Job ID")]
         id: usize,
         /// Show all saved environment variables and their values.
         #[arg(
@@ -412,7 +413,7 @@ enum Commands {
     /// View job log
     Log {
         /// Job ID
-        #[arg(help = "Job ID")]
+        #[arg(required = true, help = "Job ID")]
         id: usize,
     },
     /// Manage persistent configuration
@@ -428,6 +429,15 @@ enum Commands {
         /// Configuration operation
         #[command(subcommand)]
         command: config::ConfigCommand,
+    },
+    /// Generate shell completion
+    Completion {
+        /// Shell to generate completion for
+        #[arg(required = true, help = "Shell to generate completion for")]
+        shell: completion::Shell,
+        /// Install completion for a user or system
+        #[arg(long, help = "Install completion for user or system")]
+        install: Option<completion::InstallScope>,
     },
 }
 
@@ -527,6 +537,7 @@ pub(crate) fn run() {
         Commands::Info { id, env } => info::run(id, env),
         Commands::Log { id } => log::run(id),
         Commands::Config { system, command } => config::run(system, command),
+        Commands::Completion { shell, install } => completion::run(shell, install),
     }
 }
 
@@ -534,7 +545,11 @@ pub(crate) fn run() {
 mod tests {
     use clap::Parser;
 
-    use super::{Cli, Commands, utils::MAX_JOB_NAME_LENGTH};
+    use super::{
+        Cli, Commands,
+        completion::{InstallScope, Shell},
+        utils::MAX_JOB_NAME_LENGTH,
+    };
 
     #[test]
     fn tty_options_preserve_explicit_values() {
@@ -835,5 +850,42 @@ mod tests {
             assert!(Cli::try_parse_from(["cgm", "delete", "--status", value]).is_err());
         }
         assert!(Cli::try_parse_from(["cgm", "delete", "--status", "failed", "--all"]).is_err());
+    }
+
+    #[test]
+    fn parses_completion_arguments() {
+        let cli = Cli::try_parse_from(["cgm", "completion", "bash"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Completion {
+                shell: Shell::Bash,
+                install: None
+            }
+        ));
+        let cli = Cli::try_parse_from(["cgm", "completion", "bash", "--install", "user"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Completion {
+                shell: Shell::Bash,
+                install: Some(InstallScope::User),
+            }
+        ));
+        let cli =
+            Cli::try_parse_from(["cgm", "completion", "bash", "--install", "system"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Completion {
+                shell: Shell::Bash,
+                install: Some(InstallScope::System),
+            }
+        ));
+        for args in [
+            vec!["cgm", "completion"],
+            vec!["cgm", "completion", "zsh"],
+            vec!["cgm", "completion", "bash", "--install"],
+            vec!["cgm", "completion", "bash", "--install", "invalid"],
+        ] {
+            assert!(Cli::try_parse_from(args).is_err());
+        }
     }
 }

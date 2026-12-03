@@ -301,3 +301,13 @@ cgm config path [OPTIONS]
 ### 优先级
 
 运行时的优先级为：显式命令行参数 > 所选配置文件 > 内置默认值。
+
+## Shell 补全
+
+```bash
+cgm completion <SHELL> [OPTIONS]
+```
+
+| 参数名称 | 简写 | 默认值 | 说明 | 配置键 |
+| ------- | ---- | ----- | ---- | --- |
+| `--install <SCOPE>` | ` ` | ` ` | 安装到 `user` 或 `system`；不指定时输出到 stdout | ` ` |

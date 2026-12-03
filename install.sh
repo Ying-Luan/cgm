@@ -10,7 +10,17 @@ die() {
     exit 1
 }
 
-[[ $# -eq 0 ]] || die "This script does not accept arguments"
+install_completion=true
+case $# in
+    0) ;;
+    1)
+        case "$1" in
+            --no-completion) install_completion=false ;;
+            *) die "Unknown argument: $1" ;;
+        esac
+        ;;
+    *) die "Usage: install.sh [--no-completion]" ;;
+esac
 
 case "$mode" in
     user) ;;
@@ -117,6 +127,7 @@ install -D -m 0755 "$source_binary" "$install_path"
 
 printf 'Installed %s to %s\n' "$("$install_path" --version)" "$install_path"
 
+# check if the install directory is in PATH
 case ":${PATH:-}:" in
     *":$INSTALL_DIR:"*) ;;
     *)
@@ -125,3 +136,10 @@ case ":${PATH:-}:" in
         printf 'For future sessions, add it to your shell configuration.\n' >&2
         ;;
 esac
+
+# Install Bash completion if requested
+if [[ "$install_completion" == true ]]; then
+    if ! "$install_path" completion bash --install "$mode"; then
+        printf 'Warning: Failed to install Bash completion.\n' >&2
+    fi
+fi

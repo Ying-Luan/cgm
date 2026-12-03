@@ -42,6 +42,7 @@ cgm/
 │   ├── cli.rs               # CLI 模块入口，定义命令结构
 │   ├── cli/
 │   │   ├── cancel.rs        # cgm cancel
+│   │   ├── completion.rs    # cgm completion
 │   │   ├── config.rs        # cgm config
 │   │   ├── delete.rs        # cgm delete
 │   │   ├── hold.rs          # cgm hold
@@ -139,6 +140,8 @@ curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Lua
 curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | sudo CGM_INSTALL_MODE=system CGM_MIRROR=github bash
 ```
 
+默认尝试安装 Bash 补全。若要跳过，在管道中的 `bash` 命令后添加 `-s -- --no-completion`。
+
 ### 使用 cargo 安装
 
 ```bash
@@ -156,6 +159,7 @@ git clone https://github.com/Ying-Luan/cgm.git
 cd cgm
 make install MODE=user
 # 或 make install MODE=system
+# 跳过 Bash 补全：make install MODE=user COMPLETION=0
 ```
 
 方式二：手动编译

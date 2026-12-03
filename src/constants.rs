@@ -30,6 +30,13 @@ pub(crate) const DEFAULT_USER_CONFIG_DIR: &str = ".config";
 /// User configuration path relative to the selected configuration directory.
 pub(crate) const USER_CONFIG_PATH: &str = "cgm/config.toml";
 
+/// Bash completion filename.
+pub(crate) const BASH_COMPLETION_FILE_NAME: &str = "cgm.bash";
+/// Bash completion directory relative to XDG data home for user.
+pub(crate) const BASH_COMPLETION_DATA_DIR: &str = "bash-completion/completions";
+/// System-wide Bash completion directory.
+pub(crate) const SYSTEM_BASH_COMPLETION_DIR: &str = "/usr/local/share/bash-completion/completions";
+
 /// Stable machine-wide Linux abstract socket name.
 pub(crate) const SOCKET_NAME: &[u8] = b"cgm.daemon";
 

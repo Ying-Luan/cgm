@@ -1,4 +1,4 @@
-.PHONY: list check check-mode build check-daemon install reinstall uninstall
+.PHONY: list check check-mode check-completion build check-daemon install reinstall uninstall
 
 # Resolve install paths and privileges for the selected mode.
 ifeq ($(MODE),user)
@@ -9,17 +9,20 @@ BIN = /usr/local/bin/cgm
 SUDO = $(shell if [ "$$(id -u)" -ne 0 ]; then echo sudo; fi)
 endif
 
+COMPLETION ?= 1
+
 # List all available commands
 list:
 	@echo "Available commands:"
-	@echo "  list         - List all available commands"
-	@echo "  check        - Run formatting, lint, and test checks"
-	@echo "  check-mode   - Check if MODE is set to user or system"
-	@echo "  build        - Build the release binary"
-	@echo "  check-daemon - Check if cgm daemon is running"
-	@echo "  install      - Build and install cgm (MODE=user or MODE=system)"
-	@echo "  reinstall    - Stop daemon, install the new binary, then start daemon"
-	@echo "  uninstall    - Remove cgm"
+	@echo "  list             - List all available commands"
+	@echo "  check            - Run formatting, lint, and test checks"
+	@echo "  check-mode       - Check if MODE is set to user or system"
+	@echo "  check-completion - # Check whether Bash completion installation is enabled"
+	@echo "  build            - Build the release binary"
+	@echo "  check-daemon     - Check if cgm daemon is running"
+	@echo "  install          - Build and install cgm (MODE=user or MODE=system; COMPLETION=0 skips completion)"
+	@echo "  reinstall        - Stop daemon, install the new binary, then start daemon"
+	@echo "  uninstall        - Remove cgm"
 
 # Run formatting, lint, and test checks
 check:
@@ -38,6 +41,13 @@ check-mode:
 			;; \
 	esac
 
+# Check whether Bash completion installation is enabled.
+check-completion:
+	@case "$(COMPLETION)" in \
+		0|1) ;; \
+		*) echo "Error: specify COMPLETION=0 or COMPLETION=1" >&2; exit 1 ;; \
+	esac
+
 # Build the release binary
 build:
 	cargo build --release
@@ -52,14 +62,18 @@ check-daemon: build
 	esac
 
 # Build and install cgm (MODE=user or MODE=system)
-install: check-mode check-daemon build
+install: check-mode check-completion check-daemon build
 	$(SUDO) install -D -m 0755 ./target/release/cgm "$(BIN)"
 	@echo "Installed to $(BIN)"
+ifeq ($(COMPLETION),1)
+	@$(SUDO) "$(BIN)" completion bash --install "$(MODE)" || \
+		echo "Warning: Failed to install Bash completion." >&2
+endif
 
 # Stop daemon, install the new binary, then start daemon
-reinstall: check-mode
+reinstall: check-mode check-completion
 	-$(SUDO) cgm stop
-	$(MAKE) install MODE="$(MODE)"
+	$(MAKE) install MODE="$(MODE)" COMPLETION="$(COMPLETION)"
 	$(SUDO) cgm start --$(MODE)
 
 # Remove cgm
