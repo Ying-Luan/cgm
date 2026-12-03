@@ -365,7 +365,7 @@ pub(crate) fn show(
     let all_keys = ConfigKey::ALL.iter().copied();
 
     let mut table = Table::new();
-    table.load_preset(NOTHING);
+    table.load_style(NOTHING);
 
     if source {
         table.set_header(vec!["Key", "Value", "Source"]);

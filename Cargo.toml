@@ -21,9 +21,9 @@ exclude = [
 [dependencies]
 clap = { version = "4.6.0", features = ["derive"] }
 clap_complete = "4.6.12"
-comfy-table = "7.2.2"
+comfy-table = "8.0.1"
 daemonize = "0.5.0"
-nix = { version = "0.31.2", features = [
+nix = { version = "0.32.0", features = [
     "user",
     "process",
     "signal",
@@ -31,8 +31,8 @@ nix = { version = "0.31.2", features = [
     "socket",
     "term",
 ] }
-nvml-wrapper = "0.12.0"
-rusqlite = { version = "0.39.0", features = ["bundled"] }
+nvml-wrapper = "0.13.0"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
 serde_with = "3.25.0"

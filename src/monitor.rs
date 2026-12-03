@@ -154,7 +154,7 @@ pub(crate) fn show_status(daemon: &DaemonInfo, gpus_status: &[GpuStatus], gpu_in
         println!("{}", yellow!("No NVIDIA GPUs found."));
     } else {
         let mut table = Table::new();
-        table.load_preset(NOTHING).set_header(vec![
+        table.load_style(NOTHING).set_header(vec![
             "ID",
             "Name",
             "Memory (Used/Total)",
@@ -327,7 +327,7 @@ pub(crate) fn show_list(
             "Cmd",
         ]
     };
-    table.load_preset(NOTHING).set_header(headers);
+    table.load_style(NOTHING).set_header(headers);
 
     for job in jobs {
         let name = job.name.as_deref().unwrap_or("-");
