@@ -125,13 +125,19 @@ cgm/
 
 ### Install a Prebuilt Release (Recommended)
 
-> Users in China can use the Gitee mirror: `curl --proto '=https' --tlsv1.2 -LsSf https://raw.giteeusercontent.com/ying_luan/cgm/raw/master/install.sh | CGM_MIRROR=gitee bash`
+> Users in China can use the Gitee mirror:
+>
+> User installation: `curl --proto '=https' --tlsv1.2 -LsSf https://raw.giteeusercontent.com/ying_luan/cgm/raw/master/install.sh | CGM_INSTALL_MODE=user CGM_MIRROR=gitee bash`
+>
+> System installation: `curl --proto '=https' --tlsv1.2 -LsSf https://raw.giteeusercontent.com/ying_luan/cgm/raw/master/install.sh | sudo CGM_INSTALL_MODE=system CGM_MIRROR=gitee bash`
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | bash
-```
+# User installation ~/.local/bin/cgm
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | CGM_INSTALL_MODE=user CGM_MIRROR=github bash
 
-The script installs to the system directory `/usr/local/bin/cgm` by default. Set `CGM_INSTALL_MODE=user` before `bash` to install to `~/.local/bin/cgm`.
+# System installation /usr/local/bin/cgm
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | sudo CGM_INSTALL_MODE=system CGM_MIRROR=github bash
+```
 
 ### Install with cargo
 

@@ -2,18 +2,38 @@
 
 set -euo pipefail
 
-BINARY_NAME="cgm"
-GITEE_REPOSITORY="ying_luan/cgm"
-GITHUB_REPOSITORY="Ying-Luan/cgm"
-TARGET="x86_64-unknown-linux-gnu"
-
-mirror="${CGM_MIRROR:-github}"
-mode="${CGM_INSTALL_MODE:-system}"
+mode="${CGM_INSTALL_MODE:-}"
+mirror="${CGM_MIRROR:-}"
 
 die() {
     printf 'Error: %s\n' "$*" >&2
     exit 1
 }
+
+[[ $# -eq 0 ]] || die "This script does not accept arguments"
+
+case "$mode" in
+    user) ;;
+    system)
+        [[ "$EUID" -eq 0 ]] || die "System installation requires root; run the script with sudo or select CGM_INSTALL_MODE=user"
+        ;;
+    *) die "CGM_INSTALL_MODE must be user or system" ;;
+esac
+
+case "$mirror" in
+    github|gitee) ;;
+    *) die "CGM_MIRROR must be github or gitee" ;;
+esac
+
+BINARY_NAME="cgm"
+GITEE_REPOSITORY="ying_luan/cgm"
+GITHUB_REPOSITORY="Ying-Luan/cgm"
+TARGET="x86_64-unknown-linux-gnu"
+
+case "$mode" in
+    user) INSTALL_DIR="${HOME:?HOME must be set}/.local/bin" ;;
+    system) INSTALL_DIR="/usr/local/bin" ;;
+esac
 
 download() {
     local url="$1"
@@ -34,20 +54,9 @@ require_command() {
     command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
 }
 
-[[ $# -eq 0 ]] || die "This script does not accept arguments"
-
 for command_name in curl install mkdir mktemp rm sha256sum tar uname xz; do
     require_command "$command_name"
 done
-
-case "$mode" in
-    user) INSTALL_DIR="${HOME:?HOME must be set}/.local/bin" ;;
-    system)
-        INSTALL_DIR="/usr/local/bin"
-        if [[ "$EUID" -ne 0 ]]; then require_command sudo; fi
-        ;;
-    *) die "CGM_INSTALL_MODE must be user or system" ;;
-esac
 
 [[ "$(uname -s)" == "Linux" ]] || die "Only Linux is supported"
 [[ "$(uname -m)" == "x86_64" ]] || die "Unsupported architecture: $(uname -m)"
@@ -71,9 +80,6 @@ case "$mirror" in
         ;;
     github)
         release_url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
-        ;;
-    *)
-        die "Unsupported mirror: $mirror"
         ;;
 esac
 
@@ -107,11 +113,7 @@ fi
 
 # Install the binary
 install_path="$INSTALL_DIR/$BINARY_NAME"
-if [[ "$mode" == system && "$EUID" -ne 0 ]]; then
-    sudo install -D -m 0755 "$source_binary" "$install_path"
-else
-    install -D -m 0755 "$source_binary" "$install_path"
-fi
+install -D -m 0755 "$source_binary" "$install_path"
 
 printf 'Installed %s to %s\n' "$("$install_path" --version)" "$install_path"
 

@@ -125,13 +125,19 @@ cgm/
 
 ### 安装预编译版本（推荐）
 
-> 国内用户可使用 Gitee 镜像：`curl --proto '=https' --tlsv1.2 -LsSf https://raw.giteeusercontent.com/ying_luan/cgm/raw/master/install.sh | CGM_MIRROR=gitee bash`
+> 国内用户可使用 Gitee 镜像：
+>
+> 用户安装：`curl --proto '=https' --tlsv1.2 -LsSf https://raw.giteeusercontent.com/ying_luan/cgm/raw/master/install.sh | CGM_INSTALL_MODE=user CGM_MIRROR=gitee bash`
+>
+> 系统安装：`curl --proto '=https' --tlsv1.2 -LsSf https://raw.giteeusercontent.com/ying_luan/cgm/raw/master/install.sh | sudo CGM_INSTALL_MODE=system CGM_MIRROR=gitee bash`
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | bash
-```
+# 用户安装 ~/.local/bin/cgm
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | CGM_INSTALL_MODE=user CGM_MIRROR=github bash
 
-脚本默认系统安装到 `/usr/local/bin/cgm`。在 `bash` 前设置 `CGM_INSTALL_MODE=user` 可安装到 `~/.local/bin/cgm`。
+# 系统安装 /usr/local/bin/cgm
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/Ying-Luan/cgm/master/install.sh | sudo CGM_INSTALL_MODE=system CGM_MIRROR=github bash
+```
 
 ### 使用 cargo 安装
 
