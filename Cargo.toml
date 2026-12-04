@@ -43,6 +43,9 @@ time = { version = "0.3.47", features = [
 ] }
 toml_edit = { version = "0.25.13", features = ["serde"] }
 
+[lints.cargo]
+redundant_homepage = "allow"
+
 # The profile that 'dist' will build with
 [profile.dist]
 inherits = "release"

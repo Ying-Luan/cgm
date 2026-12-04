@@ -37,6 +37,7 @@ A lightweight GPU job scheduler
 cgm/
 ├── .github/
 │   └── workflows/
+│       ├── ci.yml
 │       └── release.yml
 ├── src/
 │   ├── cli.rs               # CLI module entry, defines command structure

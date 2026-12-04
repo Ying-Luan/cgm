@@ -770,9 +770,9 @@ mod tests {
         else {
             panic!("expected start command");
         };
-        assert_eq!(user, false);
-        assert_eq!(system, true);
-        assert_eq!(force, false);
+        assert!(!user);
+        assert!(system);
+        assert!(!force);
         assert!(gpus.is_none());
         assert_eq!(interval, Some(5));
         assert_eq!(max_cpu_jobs, Some(0));

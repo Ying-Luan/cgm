@@ -1,4 +1,4 @@
-.PHONY: list check check-mode check-completion build check-daemon install reinstall uninstall
+.PHONY: list check check-ci check-mode check-completion build check-daemon install reinstall uninstall
 
 # Resolve install paths and privileges for the selected mode.
 ifeq ($(MODE),user)
@@ -16,6 +16,7 @@ list:
 	@echo "Available commands:"
 	@echo "  list             - List all available commands"
 	@echo "  check            - Run formatting, lint, and test checks"
+	@echo "  check-ci         - Run CI checks"
 	@echo "  check-mode       - Check if MODE is set to user or system"
 	@echo "  check-completion - # Check whether Bash completion installation is enabled"
 	@echo "  build            - Build the release binary"
@@ -27,8 +28,16 @@ list:
 # Run formatting, lint, and test checks
 check:
 	cargo fmt -- --check
-	cargo clippy
+	cargo clippy --all-targets -- --force-warn clippy::too_many_arguments
 	cargo test
+
+# Run CI checks
+check-ci: export CARGO_TERM_COLOR = always
+check-ci: export CARGO_BUILD_WARNINGS = deny
+check-ci:
+	cargo fmt -- --check
+	cargo clippy --locked --all-targets
+	cargo test --locked
 
 # Check if MODE is set to user or system
 check-mode:

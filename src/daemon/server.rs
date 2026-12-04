@@ -198,6 +198,7 @@ impl<'a> Handle<'a> {
     /// # Returns
     ///
     /// The request response.
+    #[expect(clippy::too_many_arguments)]
     fn execute(
         req: Request,
         caller: Uid,
@@ -329,6 +330,7 @@ impl<'a> Handle<'a> {
     /// # Returns
     ///
     /// Response containing the new job details, or an error message.
+    #[expect(clippy::too_many_arguments)]
     fn handle_rerun(
         &self,
         id: usize,

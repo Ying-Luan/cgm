@@ -131,6 +131,7 @@ pub(crate) fn submit_job(request: JobRequest, hold: bool) -> Result<JobInfo, Str
 ///
 /// * `JobInfo` - Persisted details of the new job on success
 /// * `String` - Error message on failure
+#[expect(clippy::too_many_arguments)]
 pub(crate) fn rerun_job(
     id: usize,
     name: Option<String>,
