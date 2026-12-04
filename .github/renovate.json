@@ -1,0 +1,22 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":maintainLockFilesWeekly",
+    ":semanticCommitTypeAll(chore)",
+    ":configMigration"
+  ],
+  "semanticCommits": "enabled",
+  "labels": ["dependencies"],
+  "vulnerabilityAlerts": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "extends": ["schedule:weekly"]
+    }
+  ]
+}
