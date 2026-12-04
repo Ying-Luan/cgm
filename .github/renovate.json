@@ -3,8 +3,12 @@
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
-    ":maintainLockFilesWeekly"
+    ":maintainLockFilesWeekly",
+    ":semanticCommitTypeAll(chore)",
+    ":configMigration"
   ],
+  "semanticCommits": "enabled",
+  "labels": ["dependencies"],
   "vulnerabilityAlerts": {
     "enabled": true
   },
