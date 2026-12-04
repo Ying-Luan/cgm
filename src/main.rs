@@ -5,6 +5,9 @@
 #![warn(missing_docs)]
 #![warn(clippy::missing_docs_in_private_items)]
 
+#[cfg(not(target_os = "linux"))]
+compile_error!("CGM only supports Linux.");
+
 mod cli;
 mod client;
 mod config;
