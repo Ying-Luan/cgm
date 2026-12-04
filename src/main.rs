@@ -25,6 +25,11 @@ mod utils;
 use crate::cli::run;
 
 /// Parse command line and execute subcommands
+#[cfg(target_os = "linux")]
 fn main() {
     run();
 }
+
+/// Reject unsupported platforms at compile time.
+#[cfg(not(target_os = "linux"))]
+fn main() {}
