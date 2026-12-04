@@ -67,6 +67,7 @@ impl FromStr for CurrentFields {
 /// * `print_id` - Print only the new job ID
 /// * `require_gpus` - Optional GPU count override
 /// * `tty` - Optional pseudo-terminal override
+#[expect(clippy::too_many_arguments)]
 pub(super) fn run(
     id: usize,
     allow_gpus: Option<GpuSelection>,

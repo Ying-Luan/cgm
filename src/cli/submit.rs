@@ -28,6 +28,7 @@ use super::utils::{exit_with_error, require_daemon};
 /// * `print_id` - Print only the new job ID
 /// * `require_gpus` - Optional number of GPUs to request
 /// * `tty` - Whether to use a pseudo-terminal for output
+#[expect(clippy::too_many_arguments)]
 pub(super) fn run(
     allow_gpus: Option<GpuSelection>,
     command: Vec<String>,

@@ -311,7 +311,7 @@ CREATE TABLE job_dependencies (
         assert!(prepare_db(&mut conn).is_err());
         let columns: Vec<&str> = JOB_COLUMNS
             .iter()
-            .filter(|(_, since)| *since <= 0)
+            .filter(|(_, since)| *since == 0)
             .map(|(name, _)| *name)
             .collect();
         check_schema(&conn, &columns).unwrap();

@@ -37,6 +37,7 @@
 cgm/
 ├── .github/
 │   └── workflows/
+│       ├── ci.yml
 │       └── release.yml
 ├── src/
 │   ├── cli.rs               # CLI 模块入口，定义命令结构
