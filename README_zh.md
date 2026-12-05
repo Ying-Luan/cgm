@@ -36,9 +36,10 @@
 ```text
 cgm/
 ├── .github/
-│   └── workflows/
-│       ├── ci.yml
-│       └── release.yml
+│   ├── workflows/
+│   │   ├── ci.yml
+│   │   └── release.yml
+│   └── renovate.json
 ├── src/
 │   ├── cli.rs               # CLI 模块入口，定义命令结构
 │   ├── cli/
