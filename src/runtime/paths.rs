@@ -120,7 +120,9 @@ pub(super) fn secure_dir(path: &Path, mode: u32) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use std::{os::unix::fs::symlink, time::SystemTime};
+    use std::os::unix::fs::symlink;
+
+    use tempfile::Builder;
 
     use super::*;
 
@@ -145,16 +147,12 @@ mod tests {
 
     #[test]
     fn state_directory_is_private_and_rejects_symlinks() {
-        let root = std::env::temp_dir().join(format!(
-            "cgm-state-test-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&root).unwrap();
-        let state = root.join("state");
+        let root = Builder::new()
+            .prefix("cgm-state-test-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir()
+            .unwrap();
+        let state = root.path().join("state");
         secure_dir(&state, 0o700).unwrap();
         assert_eq!(
             fs::metadata(&state).unwrap().permissions().mode() & 0o777,
@@ -165,9 +163,8 @@ mod tests {
             fs::metadata(&state).unwrap().permissions().mode() & 0o777,
             0o711
         );
-        let link = root.join("link");
+        let link = root.path().join("link");
         symlink(&state, &link).unwrap();
         assert!(secure_dir(&link, 0o700).is_err());
-        fs::remove_dir_all(root).unwrap();
     }
 }

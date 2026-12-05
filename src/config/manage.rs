@@ -583,25 +583,25 @@ fn write_config(content: &str, path: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::PathBuf, process, str::FromStr, time::SystemTime};
+    use std::{fs, os::unix::fs::PermissionsExt, str::FromStr};
+
+    use tempfile::{Builder, TempDir};
 
     use super::{ConfigKey, set_at, unset_at};
 
-    /// Create an isolated temporary directory without an additional dependency.
-    fn temp_dir(name: &str) -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
+    /// Create an isolated private temporary directory.
+    fn temp_dir(name: &str) -> TempDir {
+        Builder::new()
+            .prefix(&format!("cgm-{name}-"))
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir()
             .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("cgm-{name}-{}-{unique}", process::id()));
-        fs::create_dir(&path).unwrap();
-        path
     }
 
     #[test]
     fn set_preserves_existing_comments() {
         let dir = temp_dir("comments");
-        let path = dir.join("config.toml");
+        let path = dir.path().join("config.toml");
         fs::write(
             &path,
             "# Submission defaults\n[submit]\n# GPU count\nrequired_gpus   = 1 # per job\n",
@@ -618,13 +618,12 @@ mod tests {
         assert!(content.contains("# Submission defaults"));
         assert!(content.contains("# GPU count"));
         assert!(content.contains("required_gpus   = 2 # per job"));
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn set_and_unset_can_repair_invalid_target_values() {
         let dir = temp_dir("repair");
-        let path = dir.join("config.toml");
+        let path = dir.path().join("config.toml");
         fs::write(&path, "[submit]\nrequired_gpus = \"invalid\"\n").unwrap();
 
         let key = ConfigKey::from_str("submit.required_gpus").unwrap();
@@ -638,13 +637,12 @@ mod tests {
         fs::write(&path, "[submit]\nrequired_gpus = \"invalid\"\n").unwrap();
         assert!(unset_at(&key, &path).unwrap());
         assert!(!fs::read_to_string(&path).unwrap().contains("submit"));
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn rejects_non_table_sections_without_panicking() {
         let dir = temp_dir("non-table");
-        let path = dir.join("config.toml");
+        let path = dir.path().join("config.toml");
         let key = ConfigKey::from_str("submit.required_gpus").unwrap();
         fs::write(&path, "submit = 1\n").unwrap();
 
@@ -658,13 +656,12 @@ mod tests {
                 .unwrap_err()
                 .contains("submit must be a table")
         );
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn set_creates_a_minimal_config() {
         let dir = temp_dir("bootstrap");
-        let path = dir.join("config.toml");
+        let path = dir.path().join("config.toml");
         set_at(
             &ConfigKey::from_str("submit.detach").unwrap(),
             &path,
@@ -676,19 +673,17 @@ mod tests {
             fs::read_to_string(&path).unwrap(),
             "[submit]\ndetach = true\n"
         );
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn unset_removes_value_and_empty_section() {
         let dir = temp_dir("unset");
-        let path = dir.join("config.toml");
+        let path = dir.path().join("config.toml");
         fs::write(&path, "submit = { detach = false }\n").unwrap();
 
         let removed = unset_at(&ConfigKey::from_str("submit.detach").unwrap(), &path).unwrap();
         assert!(removed);
         assert!(!fs::read_to_string(&path).unwrap().contains("submit"));
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -696,10 +691,9 @@ mod tests {
         let dir = temp_dir("unset-missing");
         let removed = unset_at(
             &ConfigKey::from_str("submit.detach").unwrap(),
-            &dir.join("config.toml"),
+            &dir.path().join("config.toml"),
         )
         .unwrap();
         assert!(!removed);
-        fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -143,9 +143,10 @@ pub(super) fn prepare_db(conn: &mut Connection) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, process, time::SystemTime};
+    use std::{fs, os::unix::fs::PermissionsExt};
 
     use rusqlite::Connection;
+    use tempfile::Builder;
 
     use crate::{constants::SCHEMA_VERSION, db::DataBase};
 
@@ -208,11 +209,12 @@ CREATE TABLE job_dependencies (
 
     #[test]
     fn creates_current_schema() {
-        let unique = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("cgm-migrate-{}-{unique}.db", process::id()));
+        let dir = Builder::new()
+            .prefix("cgm-migrate-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir()
+            .unwrap();
+        let path = dir.path().join("cgm.db");
         let db = DataBase::open(&path).unwrap();
         drop(db);
         let mut conn = Connection::open(&path).unwrap();
@@ -228,7 +230,6 @@ CREATE TABLE job_dependencies (
         assert_eq!(version, SCHEMA_VERSION);
         prepare_db(&mut conn).unwrap();
         drop(conn);
-        fs::remove_file(path).unwrap();
     }
 
     #[test]
