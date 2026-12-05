@@ -2,6 +2,7 @@
 name = "cgm"
 version = "0.3.0"
 edition = "2024"
+rust-version = "1.95.0"
 description = "Convenient GPU Manager"
 license = "MIT"
 homepage = "https://github.com/Ying-Luan/cgm"
