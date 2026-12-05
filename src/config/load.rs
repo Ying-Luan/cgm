@@ -79,25 +79,20 @@ pub(super) fn parse_config(content: &str, path: &Path) -> Result<Config, String>
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::PathBuf, process, time::SystemTime};
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    use tempfile::Builder;
 
     use super::read_config;
 
-    /// Create an isolated temporary directory without an additional dependency.
-    fn temp_dir(name: &str) -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("cgm-{name}-{}-{unique}", process::id()));
-        fs::create_dir(&path).unwrap();
-        path
-    }
-
     #[test]
     fn rejects_unknown_and_invalid_values() {
-        let dir = temp_dir("invalid");
-        let path = dir.join("config.toml");
+        let dir = Builder::new()
+            .prefix("cgm-invalid-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir()
+            .unwrap();
+        let path = dir.path().join("config.toml");
         fs::write(&path, "[submit]\ndetatch = true\n").unwrap();
         assert!(read_config(&path).err().unwrap().contains("unknown field"));
 
@@ -119,6 +114,5 @@ mod tests {
                 .unwrap()
                 .contains("Duplicate ID: 0")
         );
-        fs::remove_dir_all(dir).unwrap();
     }
 }

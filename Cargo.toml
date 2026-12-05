@@ -1,7 +1,8 @@
 [package]
 name = "cgm"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
+rust-version = "1.95.0"
 description = "Convenient GPU Manager"
 license = "MIT"
 homepage = "https://github.com/Ying-Luan/cgm"
@@ -18,7 +19,7 @@ exclude = [
     "Makefile",
 ]
 
-[dependencies]
+[target.'cfg(target_os = "linux")'.dependencies]
 clap = { version = "4.6.0", features = ["derive"] }
 clap_complete = "4.6.12"
 comfy-table = "8.0.1"
@@ -42,6 +43,9 @@ time = { version = "0.3.47", features = [
     "macros",
 ] }
 toml_edit = { version = "0.25.13", features = ["serde"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tempfile = "3.27.0"
 
 [lints.cargo]
 redundant_homepage = "allow"

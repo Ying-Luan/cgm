@@ -238,7 +238,9 @@ fn merge_config(
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, time::SystemTime};
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    use tempfile::Builder;
 
     use crate::runtime::RuntimePaths;
 
@@ -246,34 +248,28 @@ mod tests {
 
     #[test]
     fn removes_job_logs_but_keeps_log_directory() {
-        let log_dir = std::env::temp_dir().join(format!(
-            "cgm-start-test-{}",
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&log_dir).unwrap();
+        let dir = Builder::new()
+            .prefix("cgm-start-test-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir()
+            .unwrap();
+        let log_dir = dir.path();
         fs::write(log_dir.join("job-1.log"), "old log").unwrap();
 
-        remove_job_logs(&log_dir).unwrap();
+        remove_job_logs(log_dir).unwrap();
 
         assert!(!log_dir.join("job-1.log").exists());
         assert!(log_dir.exists());
-        fs::remove_dir_all(log_dir).unwrap();
     }
 
     #[test]
     fn force_cleanup_removes_database_and_job_logs() {
-        let root = std::env::temp_dir().join(format!(
-            "cgm-force-test-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let paths = RuntimePaths::from_root(root.clone());
+        let root = Builder::new()
+            .prefix("cgm-force-test-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir()
+            .unwrap();
+        let paths = RuntimePaths::from_root(root.path().to_path_buf());
         fs::create_dir_all(&paths.job_logs).unwrap();
         fs::write(paths.job_logs.join("job-1.log"), "old").unwrap();
         for path in paths.sqlite_files() {
@@ -287,6 +283,5 @@ mod tests {
         }
         assert!(!paths.job_logs.join("job-1.log").exists());
         assert!(paths.job_logs.exists());
-        fs::remove_dir_all(root).unwrap();
     }
 }
