@@ -223,14 +223,14 @@ fn launch_job(
     tasks: &mut HashMap<usize, Task>,
 ) {
     // Allocate GPUs and update database status to Running
-    gpu_pool.lock().unwrap().allocate_batch(job.id, &gpus);
+    gpu_pool.lock().unwrap().allocate(job.id, &gpus);
     let marked = db
         .lock()
         .unwrap()
         .update_status(job.id, JobStatus::Running, Some(&gpus));
     if let Err(error) = marked {
         eprintln!("Failed to mark job {} running: {error}", job.id);
-        gpu_pool.lock().unwrap().release_batch(&gpus);
+        gpu_pool.lock().unwrap().release(&gpus);
         return;
     }
 
@@ -270,7 +270,7 @@ fn launch_job(
                     worker_gpu_pool
                         .lock()
                         .unwrap()
-                        .update_pid_batch(&worker_gpus, child.id());
+                        .update_pid(&worker_gpus, child.id());
 
                     let log_result = master.map_or(Ok(()), |mut master| {
                         match io::copy(&mut master, &mut log) {
@@ -303,7 +303,7 @@ fn launch_job(
             if let Err(error) = worker_db.lock().unwrap().update_status(id, status, None) {
                 eprintln!("Failed to persist job {id} status: {error}");
             }
-            worker_gpu_pool.lock().unwrap().release_batch(&worker_gpus);
+            worker_gpu_pool.lock().unwrap().release(&worker_gpus);
         });
     match worker {
         Ok(worker) => {
@@ -326,7 +326,7 @@ fn launch_job(
             {
                 eprintln!("Failed to persist job {id} startup failure: {error}");
             }
-            gpu_pool.lock().unwrap().release_batch(&gpus);
+            gpu_pool.lock().unwrap().release(&gpus);
         }
     }
 }
