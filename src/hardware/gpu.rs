@@ -98,53 +98,17 @@ impl GpuManager {
         self.gpus.iter_mut().find(|g| g.id == id)
     }
 
-    /// Allocate single GPU to job
-    ///
-    /// # Arguments
-    ///
-    /// * `idx` - GPU index
-    /// * `job_id` - Job ID
-    fn allocate(&mut self, idx: usize, job_id: usize) {
-        if let Some(gpu) = self.get_gpu_mut(idx) {
-            gpu.state = GpuState::InUse;
-            gpu.job_id = Some(job_id);
-        }
-    }
-
-    /// Release single GPU
-    ///
-    /// # Arguments
-    ///
-    /// * `idx` - GPU index
-    fn release(&mut self, idx: usize) {
-        if let Some(gpu) = self.get_gpu_mut(idx) {
-            gpu.state = GpuState::Idle;
-            gpu.job_id = None;
-            gpu.pid = None;
-        }
-    }
-
-    /// Update single GPU's process PID
-    ///
-    /// # Arguments
-    ///
-    /// * `idx` - GPU index
-    /// * `pid` - Process ID
-    fn update_pid(&mut self, idx: usize, pid: u32) {
-        if let Some(gpu) = self.get_gpu_mut(idx) {
-            gpu.pid = Some(pid);
-        }
-    }
-
     /// Batch update GPU process PID
     ///
     /// # Arguments
     ///
     /// * `gpus` - GPU index list
     /// * `pid` - Process ID
-    pub(crate) fn update_pid_batch(&mut self, gpus: &[usize], pid: u32) {
+    pub(crate) fn update_pid(&mut self, gpus: &[usize], pid: u32) {
         for &idx in gpus {
-            self.update_pid(idx, pid);
+            if let Some(gpu) = self.get_gpu_mut(idx) {
+                gpu.pid = Some(pid);
+            }
         }
     }
 
@@ -256,9 +220,12 @@ impl GpuManager {
     ///
     /// * `job_id` - Job ID
     /// * `gpus` - GPU index list
-    pub(crate) fn allocate_batch(&mut self, job_id: usize, gpus: &[usize]) {
+    pub(crate) fn allocate(&mut self, job_id: usize, gpus: &[usize]) {
         for &idx in gpus {
-            self.allocate(idx, job_id);
+            if let Some(gpu) = self.get_gpu_mut(idx) {
+                gpu.state = GpuState::InUse;
+                gpu.job_id = Some(job_id);
+            }
         }
 
         println!("Allocated GPUs {:?} to job {}", gpus, job_id);
@@ -269,9 +236,13 @@ impl GpuManager {
     /// # Arguments
     ///
     /// * `gpus` - GPU index list
-    pub(crate) fn release_batch(&mut self, gpus: &[usize]) {
+    pub(crate) fn release(&mut self, gpus: &[usize]) {
         for &idx in gpus {
-            self.release(idx);
+            if let Some(gpu) = self.get_gpu_mut(idx) {
+                gpu.state = GpuState::Idle;
+                gpu.job_id = None;
+                gpu.pid = None;
+            }
         }
 
         println!("Released GPUs {:?}", gpus);
