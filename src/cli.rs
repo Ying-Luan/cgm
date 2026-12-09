@@ -307,22 +307,17 @@ enum Commands {
         force: bool,
     },
     /// Delete job
+    #[command(group(ArgGroup::new("target").required(true).args(["ids", "all", "status"])))]
     Delete {
         /// Job IDs to delete
-        #[arg(
-            value_name = "ID",
-            help = "Job IDs to delete",
-            conflicts_with_all = ["all", "status"],
-            required_unless_present_any = ["all", "status"]
-        )]
+        #[arg(value_name = "ID", help = "Job IDs to delete")]
         ids: Option<Vec<usize>>,
         /// Delete all terminated jobs (completed/failed/cancelled)
         #[arg(
             short,
             long,
             default_value = "false",
-            help = "Delete all terminated jobs (completed/failed/cancelled)",
-            conflicts_with_all = ["ids", "status"],
+            help = "Delete all terminated jobs (completed/failed/cancelled)"
         )]
         all: bool,
         /// Delete by status, comma-separated. Values: completed, failed, cancelled
@@ -330,8 +325,7 @@ enum Commands {
             short,
             long,
             value_parser = utils::parse_delete_statuses,
-            help = "Delete by status, comma-separated. Values: completed, failed, cancelled",
-            conflicts_with_all = ["ids", "all"]
+            help = "Delete by status, comma-separated. Values: completed, failed, cancelled"
         )]
         status: Option<std::vec::Vec<JobStatus>>,
         /// Skip deletion confirmation
