@@ -9,69 +9,89 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::{GpuSelection, SchedulerKind};
 
+use super::hkt::{Hkt, Identity, Optional};
+
 /// Configuration values read from one file.
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct Config {
+#[serde(bound(
+    serialize = "
+        S::Of<ListConfig<F>>: Serialize,
+        S::Of<RerunConfig<F>>: Serialize,
+        S::Of<StartConfig<F, G>>: Serialize,
+        S::Of<SubmitConfig<F, G>>: Serialize
+    ",
+    deserialize = "
+        S::Of<ListConfig<F>>: Deserialize<'de>,
+        S::Of<RerunConfig<F>>: Deserialize<'de>,
+        S::Of<StartConfig<F, G>>: Deserialize<'de>,
+        S::Of<SubmitConfig<F, G>>: Deserialize<'de>,
+        Config<S, F, G>: Default
+    "
+))]
+pub(crate) struct Config<S: Hkt, F: Hkt, G> {
     /// Job list defaults.
-    pub(crate) list: Option<ListConfig>,
+    pub(crate) list: S::Of<ListConfig<F>>,
     /// Rerun defaults.
-    pub(crate) rerun: Option<RerunConfig>,
+    pub(crate) rerun: S::Of<RerunConfig<F>>,
     /// Daemon startup defaults.
-    pub(crate) start: Option<StartConfig>,
+    pub(crate) start: S::Of<StartConfig<F, G>>,
     /// Job submission defaults.
-    pub(crate) submit: Option<SubmitConfig>,
+    pub(crate) submit: S::Of<SubmitConfig<F, G>>,
 }
 
 /// Job list values read from one configuration file.
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct ListConfig {
+pub(crate) struct ListConfig<F: Hkt> {
     /// Maximum command length in compact output.
-    pub(crate) command_length: Option<usize>,
+    pub(crate) command_length: F::Of<usize>,
     /// Maximum number of jobs to display.
-    pub(crate) limit: Option<usize>,
+    pub(crate) limit: F::Of<usize>,
 }
 
 /// Rerun values read from one configuration file.
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct RerunConfig {
+pub(crate) struct RerunConfig<F: Hkt> {
     /// Whether to return without following the new job log.
-    pub(crate) detach: Option<bool>,
+    pub(crate) detach: F::Of<bool>,
 }
 
 /// Daemon startup values read from one configuration file.
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct StartConfig {
+pub(crate) struct StartConfig<F: Hkt, G> {
     /// GPU IDs managed by the daemon, or `all`.
-    pub(crate) gpus: Option<String>,
+    pub(crate) gpus: F::Of<G>,
     /// Scheduling interval in seconds.
-    pub(crate) interval: Option<u32>,
+    pub(crate) interval: F::Of<u32>,
     /// Maximum concurrent jobs requesting zero GPUs.
-    pub(crate) max_cpu_jobs: Option<usize>,
+    pub(crate) max_cpu_jobs: F::Of<usize>,
     /// Scheduling strategy.
-    pub(crate) scheduler: Option<SchedulerKind>,
+    pub(crate) scheduler: F::Of<SchedulerKind>,
     /// External GPU occupation threshold.
-    pub(crate) threshold: Option<u32>,
+    pub(crate) threshold: F::Of<u32>,
 }
 
 /// Job submission values read from one configuration file.
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct SubmitConfig {
+pub(crate) struct SubmitConfig<F: Hkt, G> {
     /// GPU IDs allowed for submitted jobs, or `all`.
-    pub(crate) allow_gpus: Option<String>,
+    pub(crate) allow_gpus: F::Of<G>,
     /// Whether to return without following the submitted job log.
-    pub(crate) detach: Option<bool>,
+    pub(crate) detach: F::Of<bool>,
     /// Number of GPUs requested by a job.
-    pub(crate) required_gpus: Option<usize>,
+    pub(crate) required_gpus: F::Of<usize>,
     /// Whether job output uses a pseudo-terminal.
-    pub(crate) tty: Option<bool>,
+    pub(crate) tty: F::Of<bool>,
 }
 
-impl Config {
+/// Raw configuration.
+pub(crate) type RawConfig = Config<Optional, Optional, String>;
+
+impl RawConfig {
     /// Apply explicitly configured fields to an effective configuration.
     ///
     /// # Arguments
@@ -131,7 +151,7 @@ impl Config {
     }
 }
 
-impl From<&EffectiveConfig> for Config {
+impl From<&EffectiveConfig> for RawConfig {
     fn from(effective: &EffectiveConfig) -> Self {
         Self {
             list: Some(ListConfig {
@@ -236,81 +256,42 @@ impl<T: PartialEq> PartialEq for WithSource<T> {
     }
 }
 
-/// Fully merged configuration used by CLI commands.
-#[derive(Debug, PartialEq)]
-pub(crate) struct EffectiveConfig {
-    /// Job list defaults.
-    pub(crate) list: EffectiveListConfig,
-    /// Rerun defaults.
-    pub(crate) rerun: EffectiveRerunConfig,
-    /// Daemon startup defaults.
-    pub(crate) start: EffectiveStartConfig,
-    /// Job submission defaults.
-    pub(crate) submit: EffectiveSubmitConfig,
+/// A configuration value retaining its source.
+pub(crate) struct Tracked;
+
+impl Hkt for Tracked {
+    type Of<T> = WithSource<T>;
 }
 
-/// Fully resolved job list defaults.
-#[derive(Debug, PartialEq)]
-pub(crate) struct EffectiveListConfig {
-    /// Maximum command length in compact output.
-    pub(crate) command_length: WithSource<usize>,
-    /// Maximum number of jobs to display.
-    pub(crate) limit: WithSource<usize>,
-}
-
-/// Fully resolved rerun defaults.
-#[derive(Debug, PartialEq)]
-pub(crate) struct EffectiveRerunConfig {
-    /// Whether to return without following the new job log.
-    pub(crate) detach: WithSource<bool>,
-}
-
-/// Fully resolved daemon startup defaults.
-#[derive(Debug, PartialEq)]
-pub(crate) struct EffectiveStartConfig {
-    /// GPU IDs managed by the daemon, or `all`.
-    pub(crate) gpus: WithSource<GpuSelection>,
-    /// Scheduling interval in seconds.
-    pub(crate) interval: WithSource<u32>,
-    /// Maximum concurrent jobs requesting zero GPUs.
-    pub(crate) max_cpu_jobs: WithSource<usize>,
-    /// Scheduling strategy.
-    pub(crate) scheduler: WithSource<SchedulerKind>,
-    /// External GPU occupation threshold.
-    pub(crate) threshold: WithSource<u32>,
-}
-
-/// Fully resolved job submission defaults.
-#[derive(Debug, PartialEq)]
-pub(crate) struct EffectiveSubmitConfig {
-    /// GPU IDs allowed for submitted jobs, or `all`.
-    pub(crate) allow_gpus: WithSource<GpuSelection>,
-    /// Whether to return without following the submitted job log.
-    pub(crate) detach: WithSource<bool>,
-    /// Number of GPUs requested by a job.
-    pub(crate) required_gpus: WithSource<usize>,
-    /// Whether job output uses a pseudo-terminal.
-    pub(crate) tty: WithSource<bool>,
-}
+/// Resolved configuration.
+pub(crate) type EffectiveConfig = Config<Identity, Tracked, GpuSelection>;
+/// Resolved job list configuration.
+pub(crate) type EffectiveListConfig = ListConfig<Tracked>;
+/// Resolved rerun configuration.
+pub(crate) type EffectiveRerunConfig = RerunConfig<Tracked>;
+/// Resolved daemon startup configuration.
+pub(crate) type EffectiveStartConfig = StartConfig<Tracked, GpuSelection>;
+/// Resolved job submission configuration.
+pub(crate) type EffectiveSubmitConfig = SubmitConfig<Tracked, GpuSelection>;
 
 impl Default for EffectiveConfig {
     fn default() -> Self {
         Self {
-            list: EffectiveListConfig {
+            list: ListConfig {
                 command_length: WithSource::builtin(32),
                 limit: WithSource::builtin(20),
             },
-            rerun: EffectiveRerunConfig {
+            rerun: RerunConfig {
                 detach: WithSource::builtin(false),
             },
-            start: EffectiveStartConfig {
+            start: StartConfig {
                 gpus: WithSource::builtin(GpuSelection::All),
                 interval: WithSource::builtin(10),
                 max_cpu_jobs: WithSource::builtin(4),
                 scheduler: WithSource::builtin(SchedulerKind::Greedy),
                 threshold: WithSource::builtin(10),
             },
-            submit: EffectiveSubmitConfig {
+            submit: SubmitConfig {
                 allow_gpus: WithSource::builtin(GpuSelection::All),
                 detach: WithSource::builtin(false),
                 required_gpus: WithSource::builtin(1),

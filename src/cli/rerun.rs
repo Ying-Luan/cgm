@@ -87,10 +87,15 @@ pub(super) fn run(
     let config = merge_config(detach, follow).unwrap_or_else(|error| exit_with_error(&error));
 
     let context = RerunContext {
+        name,
+        allowed_gpus: allow_gpus,
+        required_gpus: require_gpus,
         envs: current
             .as_ref()
             .is_some_and(|fields| fields.env)
             .then(|| std::env::vars().collect()),
+        log_path: log,
+        tty,
         cwd: if current.as_ref().is_some_and(|fields| fields.dir) {
             Some(
                 std::env::current_dir()
@@ -102,18 +107,9 @@ pub(super) fn run(
         } else {
             None
         },
+        dependencies: depends_on,
     };
-    match rerun_job(
-        id,
-        name,
-        allow_gpus,
-        require_gpus,
-        context,
-        log,
-        tty,
-        depends_on,
-        hold,
-    ) {
+    match rerun_job(id, context, hold) {
         Ok(job) => {
             if print_id {
                 println!("{}", job.id);
