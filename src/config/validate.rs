@@ -1,7 +1,7 @@
 //! Configuration value validation.
 
 use crate::{
-    types::{Config, EffectiveConfig},
+    types::{EffectiveConfig, RawConfig},
     utils::parse_comma_separated_ids,
 };
 
@@ -39,7 +39,7 @@ pub(crate) fn validate_effective(config: &EffectiveConfig) -> Result<(), String>
 /// # Returns
 ///
 /// Whether the configuration is valid or not.
-pub(super) fn validate_config(config: &Config) -> Result<(), String> {
+pub(super) fn validate_config(config: &RawConfig) -> Result<(), String> {
     if let Some(list) = &config.list {
         if let Some(command_length) = list.command_length
             && command_length <= 3

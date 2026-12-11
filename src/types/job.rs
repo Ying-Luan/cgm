@@ -11,7 +11,10 @@ use serde_with::{FromInto, serde_as};
 
 use crate::constants::{JOB_LOG_FILE_PREFIX, JOB_LOG_FILE_SUFFIX};
 
-use super::gpu::GpuSelection;
+use super::{
+    gpu::GpuSelection,
+    hkt::{Hkt, Identity, Optional},
+};
 
 /// Job struct (used for database storage and scheduling)
 pub(crate) struct Job {
@@ -50,33 +53,35 @@ pub(crate) struct Job {
 }
 
 impl Job {
-    /// Create job from request
+    /// Create job from a creation context.
     ///
     /// Resolve custom relative logs against the saved working directory.
     ///
     /// # Arguments
     ///
     /// * `id` - Job ID
-    /// * `req` - Job request
+    /// * `command` - Command to execute.
+    /// * `context` - Job creation context.
     /// * `log_dir` - Selected daemon's default task log directory.
     /// * `caller` - Submitting caller UID.
     ///
     /// # Returns
     ///
     /// A pending job with no GPU allocation and a resolved log path.
-    pub(crate) fn from_request(
+    pub(crate) fn from_context(
         id: usize,
-        req: JobRequest,
+        command: Vec<String>,
+        context: SubmitContext,
         log_dir: &Path,
         caller: Uid,
     ) -> Result<Self, String> {
-        let log_path = req
+        let log_path = context
             .log_path
             .map(|path| {
                 if Path::new(&path).is_absolute() {
                     path
                 } else {
-                    Path::new(&req.cwd)
+                    Path::new(&context.cwd)
                         .join(path)
                         .to_string_lossy()
                         .into_owned()
@@ -94,18 +99,18 @@ impl Job {
             .name;
         Ok(Job {
             id,
-            name: req.name,
+            name: context.name,
             status: JobStatus::Pending,
             uid: caller,
             username,
-            command: req.command,
-            allowed_gpus: req.allowed_gpus,
+            command,
+            allowed_gpus: context.allowed_gpus,
             allocated_gpus: None,
-            required_gpus: req.required_gpus,
-            envs: req.envs,
+            required_gpus: context.required_gpus,
+            envs: context.envs,
             log_path,
-            tty: req.tty,
-            cwd: req.cwd,
+            tty: context.tty,
+            cwd: context.cwd,
             remaining_dependencies: 0,
             start_time: None,
             end_time: None,
@@ -113,28 +118,31 @@ impl Job {
     }
 }
 
-/// Job request struct (used by client to submit)
+/// Shared job creation options.
 #[derive(Serialize, Deserialize, Debug)]
-pub(crate) struct JobRequest {
+pub(crate) struct JobContext<F: Hkt> {
     /// Optional job name.
     pub(crate) name: Option<String>,
-    /// Command
-    pub(crate) command: Vec<String>,
     /// GPU selection this job may use.
-    pub(crate) allowed_gpus: GpuSelection,
+    pub(crate) allowed_gpus: F::Of<GpuSelection>,
     /// Number of GPUs requested
-    pub(crate) required_gpus: usize,
+    pub(crate) required_gpus: F::Of<usize>,
     /// Environment variables snapshot
-    pub(crate) envs: HashMap<String, String>,
+    pub(crate) envs: F::Of<HashMap<String, String>>,
     /// Log file path
     pub(crate) log_path: Option<String>,
     /// Whether task output uses a pseudo-terminal.
-    pub(crate) tty: bool,
+    pub(crate) tty: F::Of<bool>,
     /// Working directory at submission time
-    pub(crate) cwd: String,
+    pub(crate) cwd: F::Of<String>,
     /// Prerequisite job IDs
-    pub(crate) dependencies: Vec<usize>,
+    pub(crate) dependencies: F::Of<Vec<usize>>,
 }
+
+/// Complete submission context.
+pub(crate) type SubmitContext = JobContext<Identity>;
+/// Overrides for a rerun.
+pub(crate) type RerunContext = JobContext<Optional>;
 
 /// Job info struct for printing
 #[derive(Serialize, Deserialize)]

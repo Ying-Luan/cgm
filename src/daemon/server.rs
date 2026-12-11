@@ -24,8 +24,8 @@ use crate::{
     macros::{green, red},
     runtime::{Access, Runtime, connection_uid},
     types::{
-        DaemonMode, DaemonState, DeleteTarget, Envelope, GpuSelection, Job, JobInfo, JobPrintInfo,
-        JobRequest, JobStatus, Request, RerunContext, Response,
+        DaemonMode, DaemonState, DeleteTarget, Envelope, Job, JobInfo, JobPrintInfo, JobStatus,
+        Request, RerunContext, Response, SubmitContext,
     },
 };
 
@@ -243,28 +243,12 @@ impl<'a> Handle<'a> {
         }
         match req {
             Request::Stop { force } => self.handle_stop(force),
-            Request::Submit { job, hold } => self.handle_submit(job, hold),
-            Request::Rerun {
-                id,
-                name,
-                allowed_gpus,
-                required_gpus,
+            Request::Submit {
+                command,
                 context,
-                log_path,
-                tty,
-                dependencies,
                 hold,
-            } => self.handle_rerun(
-                id,
-                name,
-                allowed_gpus,
-                required_gpus,
-                context,
-                log_path,
-                tty,
-                dependencies,
-                hold,
-            ),
+            } => self.handle_submit(command, context, hold),
+            Request::Rerun { id, context, hold } => self.handle_rerun(id, context, hold),
             Request::Hold { ids } => self.handle_hold(ids),
             Request::Release { ids } => self.handle_release(ids),
             Request::Cancel { ids, force } => self.handle_cancel(ids, force),
@@ -298,14 +282,15 @@ impl<'a> Handle<'a> {
     ///
     /// # Arguments
     ///
-    /// * `req` - Job request containing command, GPU count, environment, etc.
-    /// * `hold` - Submit in a held state
+    /// * `command` - Command to execute.
+    /// * `context` - Job creation options.
+    /// * `hold` - Whether the job is initially held.
     ///
     /// # Returns
     ///
     /// Response containing the new job details, or an error message on failure.
-    fn handle_submit(&self, req: JobRequest, hold: bool) -> Response {
-        match self.create_job(req, hold) {
+    fn handle_submit(&self, command: Vec<String>, context: SubmitContext, hold: bool) -> Response {
+        match self.create_job(command, context, hold) {
             Ok(job) => Response::Submit { job },
             Err(message) => Response::Error { message },
         }
@@ -318,31 +303,13 @@ impl<'a> Handle<'a> {
     /// # Arguments
     ///
     /// * `id` - Source job ID
-    /// * `name` - Optional job name override
-    /// * `allowed_gpus` - Optional allowed GPU ID override
-    /// * `required_gpus` - Optional GPU count override
-    /// * `context` - Current terminal values overriding the saved context
-    /// * `log_path` - Optional log path override
-    /// * `tty` - Optional pseudo-terminal override
-    /// * `dependencies` - Optional dependency override
-    /// * `hold` - Create in a held state
+    /// * `context` - Job creation overrides.
+    /// * `hold` - Whether the job is initially held.
     ///
     /// # Returns
     ///
     /// Response containing the new job details, or an error message.
-    #[expect(clippy::too_many_arguments)]
-    fn handle_rerun(
-        &self,
-        id: usize,
-        name: Option<String>,
-        allowed_gpus: Option<GpuSelection>,
-        required_gpus: Option<usize>,
-        context: RerunContext,
-        log_path: Option<String>,
-        tty: Option<bool>,
-        dependencies: Option<Vec<usize>>,
-        hold: bool,
-    ) -> Response {
+    fn handle_rerun(&self, id: usize, context: RerunContext, hold: bool) -> Response {
         let job = match self.get_job_with_permission(id) {
             Ok(job) => job,
             Err(message) => return Response::Error { message },
@@ -354,19 +321,18 @@ impl<'a> Handle<'a> {
             };
         }
 
-        let request = JobRequest {
-            name: name.or(job.name),
-            command: job.command,
-            allowed_gpus: allowed_gpus.unwrap_or(job.allowed_gpus),
-            required_gpus: required_gpus.unwrap_or(job.required_gpus),
+        let request = SubmitContext {
+            name: context.name.or(job.name),
+            allowed_gpus: context.allowed_gpus.unwrap_or(job.allowed_gpus),
+            required_gpus: context.required_gpus.unwrap_or(job.required_gpus),
             envs: context.envs.unwrap_or(job.envs),
-            log_path,
-            tty: tty.unwrap_or(job.tty),
+            log_path: context.log_path,
+            tty: context.tty.unwrap_or(job.tty),
             cwd: context.cwd.unwrap_or(job.cwd),
-            dependencies: dependencies.unwrap_or_default(),
+            dependencies: context.dependencies.unwrap_or_default(),
         };
 
-        match self.create_job(request, hold) {
+        match self.create_job(job.command, request, hold) {
             Ok(job) => Response::Rerun { job },
             Err(message) => Response::Error { message },
         }
@@ -376,22 +342,29 @@ impl<'a> Handle<'a> {
     ///
     /// # Arguments
     ///
-    /// * `req` - Job request containing command, GPU count, environment, etc.
-    /// * `hold` - Create the job in a held state
+    /// * `command` - Command to execute.
+    /// * `context` - Complete job creation options.
+    /// * `hold` - Whether the job is initially held.
     ///
     /// # Returns
     ///
     /// Persisted job details, or an error message on failure.
-    fn create_job(&self, req: JobRequest, hold: bool) -> Result<JobInfo, String> {
+    fn create_job(
+        &self,
+        command: Vec<String>,
+        context: SubmitContext,
+        hold: bool,
+    ) -> Result<JobInfo, String> {
         let caller = self.access.caller();
         if matches!(self.runtime.mode, DaemonMode::User) && caller != self.runtime.owner_uid {
             return Err("Job user does not match daemon owner".to_string());
         }
         let q = self.queue.lock().unwrap();
-        let dependencies = req.dependencies.clone();
-        let mut job = Job::from_request(
+        let dependencies = context.dependencies.clone();
+        let mut job = Job::from_context(
             q.get_max_id().unwrap_or(0) + 1,
-            req,
+            command,
+            context,
             &self.runtime.paths.job_logs,
             caller,
         )?;

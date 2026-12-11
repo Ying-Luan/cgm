@@ -2,26 +2,15 @@
 //!
 //! Defines delete target, request and response structures for daemon IPC communication.
 
-use std::collections::HashMap;
-
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::constants::PROTOCOL_VERSION;
 
 use super::{
     daemon::DaemonInfo,
-    gpu::{GpuSelection, GpuStatus},
-    job::{JobInfo, JobPrintInfo, JobRequest, JobStatus},
+    gpu::GpuStatus,
+    job::{JobInfo, JobPrintInfo, JobStatus, RerunContext, SubmitContext},
 };
-
-/// Current terminal values optionally replacing a source job's saved context.
-#[derive(Serialize, Deserialize, Debug)]
-pub(crate) struct RerunContext {
-    /// Environment override; None preserves the saved environment variables.
-    pub(crate) envs: Option<HashMap<String, String>>,
-    /// Working directory override; None preserves the saved directory.
-    pub(crate) cwd: Option<String>,
-}
 
 /// Delete target enum
 #[derive(Serialize, Deserialize, Debug)]
@@ -44,8 +33,10 @@ pub(crate) enum Request {
     },
     /// Submit job request
     Submit {
-        /// Job request data
-        job: JobRequest,
+        /// Command to execute.
+        command: Vec<String>,
+        /// Job creation options.
+        context: SubmitContext,
         /// Whether the new job is initially held.
         hold: bool,
     },
@@ -53,20 +44,8 @@ pub(crate) enum Request {
     Rerun {
         /// Source job ID
         id: usize,
-        /// Optional name override.
-        name: Option<String>,
-        /// Optional allowed GPU selection override
-        allowed_gpus: Option<GpuSelection>,
-        /// Optional required GPU count override
-        required_gpus: Option<usize>,
-        /// Optional current terminal values overriding the saved context
+        /// Job creation overrides.
         context: RerunContext,
-        /// Optional log path override
-        log_path: Option<String>,
-        /// Optional pseudo-terminal override.
-        tty: Option<bool>,
-        /// Optional dependency override
-        dependencies: Option<Vec<usize>>,
         /// Whether the new job is initially held.
         hold: bool,
     },

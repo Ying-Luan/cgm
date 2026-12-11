@@ -12,8 +12,8 @@ use nix::unistd::Uid;
 use crate::{
     runtime::{Access, connection_uid, socket},
     types::{
-        DaemonInfo, DeleteTarget, Envelope, GpuSelection, GpuStatus, JobInfo, JobPrintInfo,
-        JobRequest, Request, RerunContext, Response,
+        DaemonInfo, DeleteTarget, Envelope, GpuStatus, JobInfo, JobPrintInfo, Request,
+        RerunContext, Response, SubmitContext,
     },
 };
 
@@ -98,15 +98,24 @@ pub(crate) fn stop(force: bool) -> Result<(), String> {
 ///
 /// # Arguments
 ///
-/// * `request` - Job request struct
-/// * `hold` - Submit in a held state
+/// * `command` - Command to execute.
+/// * `context` - Job creation options.
+/// * `hold` - Whether the job is initially held.
 ///
 /// # Returns
 ///
 /// * `JobInfo` - Persisted details of the submitted job on success
 /// * `String` - Error message on failure
-pub(crate) fn submit_job(request: JobRequest, hold: bool) -> Result<JobInfo, String> {
-    match send_request(Request::Submit { job: request, hold })? {
+pub(crate) fn submit_job(
+    command: Vec<String>,
+    context: SubmitContext,
+    hold: bool,
+) -> Result<JobInfo, String> {
+    match send_request(Request::Submit {
+        command,
+        context,
+        hold,
+    })? {
         Response::Submit { job } => Ok(job),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),
@@ -118,42 +127,15 @@ pub(crate) fn submit_job(request: JobRequest, hold: bool) -> Result<JobInfo, Str
 /// # Arguments
 ///
 /// * `id` - Source job ID
-/// * `name` - Optional job name override
-/// * `allowed_gpus` - Optional allowed GPU ID override
-/// * `required_gpus` - Optional required GPU count override
-/// * `context` - Current terminal values overriding the saved context
-/// * `log_path` - Optional log path override
-/// * `tty` - Optional pseudo-terminal override
-/// * `dependencies` - Optional dependency override
-/// * `hold` - Create in a held state
+/// * `context` - Job creation overrides.
+/// * `hold` - Whether the job is initially held.
 ///
 /// # Returns
 ///
 /// * `JobInfo` - Persisted details of the new job on success
 /// * `String` - Error message on failure
-#[expect(clippy::too_many_arguments)]
-pub(crate) fn rerun_job(
-    id: usize,
-    name: Option<String>,
-    allowed_gpus: Option<GpuSelection>,
-    required_gpus: Option<usize>,
-    context: RerunContext,
-    log_path: Option<String>,
-    tty: Option<bool>,
-    dependencies: Option<Vec<usize>>,
-    hold: bool,
-) -> Result<JobInfo, String> {
-    match send_request(Request::Rerun {
-        id,
-        name,
-        allowed_gpus,
-        required_gpus,
-        context,
-        log_path,
-        tty,
-        dependencies,
-        hold,
-    })? {
+pub(crate) fn rerun_job(id: usize, context: RerunContext, hold: bool) -> Result<JobInfo, String> {
+    match send_request(Request::Rerun { id, context, hold })? {
         Response::Rerun { job } => Ok(job),
         Response::Error { message } => Err(message),
         _ => Err("Unexpected response".to_string()),

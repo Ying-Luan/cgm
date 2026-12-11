@@ -15,7 +15,7 @@ use std::{
 use comfy_table::{Table, presets::NOTHING};
 use toml_edit::{DocumentMut, Item, table, value};
 
-use crate::types::{Config, ConfigScope, EffectiveConfig, Source};
+use crate::types::{ConfigScope, EffectiveConfig, RawConfig, Source};
 
 use super::{
     load::{load_scope_effective, parse_config, read_config},
@@ -189,7 +189,7 @@ impl ConfigKey {
     /// # Returns
     ///
     /// The value of the configuration key, or `None` if not set.
-    fn raw_value(&self, config: &Config) -> Option<String> {
+    fn raw_value(&self, config: &RawConfig) -> Option<String> {
         match self {
             Self::ListCommandLength => config.list.as_ref()?.command_length.map(|v| v.to_string()),
             Self::ListLimit => config.list.as_ref()?.limit.map(|v| v.to_string()),
@@ -250,7 +250,7 @@ pub(crate) fn init(force: bool, scope: ConfigScope) -> Result<PathBuf, String> {
         ));
     }
 
-    let content = toml_edit::ser::to_string_pretty(&Config::from(&EffectiveConfig::default()))
+    let content = toml_edit::ser::to_string_pretty(&RawConfig::from(&EffectiveConfig::default()))
         .map_err(|error| format!("Failed to generate default config: {}", error))?;
     write_config(&content, &path)?;
 

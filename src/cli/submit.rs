@@ -8,7 +8,7 @@ use crate::{
     macros::green,
     monitor::show_job_info,
     os::open_log_with_less,
-    types::{EffectiveSubmitConfig, GpuSelection, JobRequest},
+    types::{EffectiveSubmitConfig, GpuSelection, SubmitContext},
 };
 
 use super::utils::{exit_with_error, require_daemon};
@@ -46,7 +46,6 @@ pub(super) fn run(
 
     let config = merge_config(allow_gpus, detach, follow, require_gpus, tty)
         .unwrap_or_else(|error| exit_with_error(&error));
-    let dependencies = depends_on.unwrap_or_default();
 
     if config
         .allow_gpus
@@ -57,9 +56,8 @@ pub(super) fn run(
         exit_with_error("require-gpus cannot exceed the number of allowed GPUs");
     }
 
-    let request = JobRequest {
+    let context = SubmitContext {
         name,
-        command,
         allowed_gpus: config.allow_gpus.value,
         required_gpus: config.required_gpus.value,
         envs: std::env::vars().collect(),
@@ -70,10 +68,10 @@ pub(super) fn run(
             .unwrap_or_else(|error| {
                 exit_with_error(&format!("Failed to read current directory: {error}"))
             }),
-        dependencies,
+        dependencies: depends_on.unwrap_or_default(),
     };
 
-    match submit_job(request, hold) {
+    match submit_job(command, context, hold) {
         Ok(job) => {
             if print_id {
                 println!("{}", job.id);

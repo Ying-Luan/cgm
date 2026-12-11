@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use nix::unistd::Uid;
 
-use crate::types::{Config, ConfigScope, EffectiveConfig};
+use crate::types::{ConfigScope, EffectiveConfig, RawConfig};
 
 use super::{path::config_path, validate::validate_config};
 
@@ -44,7 +44,7 @@ pub(super) fn load_scope_effective(scope: ConfigScope) -> Result<EffectiveConfig
 /// # Returns
 ///
 /// The parsed and validated configuration or an error message.
-pub(super) fn read_config(path: &Path) -> Result<Option<Config>, String> {
+pub(super) fn read_config(path: &Path) -> Result<Option<RawConfig>, String> {
     let content = match fs::read_to_string(path) {
         Ok(content) => content,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -69,8 +69,8 @@ pub(super) fn read_config(path: &Path) -> Result<Option<Config>, String> {
 /// # Returns
 ///
 /// The parsed and validated configuration or an error message.
-pub(super) fn parse_config(content: &str, path: &Path) -> Result<Config, String> {
-    let config: Config = toml_edit::de::from_str(content)
+pub(super) fn parse_config(content: &str, path: &Path) -> Result<RawConfig, String> {
+    let config: RawConfig = toml_edit::de::from_str(content)
         .map_err(|error| format!("Failed to parse config {}: {}", path.display(), error))?;
     validate_config(&config)?;
 
