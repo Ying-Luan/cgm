@@ -1,35 +1,7 @@
-<div align="center">
-
-# CGM Command Reference
-
-[English](USAGE.md) | [中文](USAGE_zh.md)
-
-</div>
-
 ---
-
-## Table of Contents
-
-* [Start Daemon](#start-daemon)
-* [Stop Daemon](#stop-daemon)
-* [Submit Job](#submit-job)
-  * [Regarding Environment Variable Expansion](#regarding-environment-variable-expansion)
-* [Rerun Job](#rerun-job)
-* [Cancel Job](#cancel-job)
-* [Delete Job](#delete-job)
-* [View Status](#view-status)
-* [View Job List](#view-job-list)
-* [View Job Info](#view-job-info)
-* [View Job Log](#view-job-log)
-* [Configuration](#configuration)
-  * [Initialize Configuration](#initialize-configuration)
-  * [Set Configuration Value](#set-configuration-value)
-  * [Remove Configuration Value](#remove-configuration-value)
-  * [Get Configuration Value](#get-configuration-value)
-  * [Show Configuration](#show-configuration)
-  * [Validate Configuration](#validate-configuration)
-  * [Show Configuration Path](#show-configuration-path)
-  * [Precedence](#precedence)
+title: CGM Command Reference
+description: Reference for CGM commands.
+---
 
 ## Start Daemon
 

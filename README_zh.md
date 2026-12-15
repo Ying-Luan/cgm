@@ -11,7 +11,7 @@
 
 [English](README.md) | [中文](README_zh.md)
 
-[Usage Docs](USAGE.md) | [使用文档](USAGE_zh.md)
+[Usage Docs](https://cgm.yingluan.cc/usage/) | [使用文档](https://cgm.yingluan.cc/zh-cn/usage/)
 
 [GitHub](https://github.com/Ying-Luan/cgm) | [Gitee](https://gitee.com/ying_luan/cgm)
 
@@ -102,6 +102,7 @@ cgm/
 │   │   ├── job.rs           # Job、JobStatus
 │   │   └── scheduler.rs     # 调度器类型定义
 │   └── utils.rs             # 共享工具函数
+├── website/
 ├── .gitignore
 ├── Cargo.lock
 ├── Cargo.toml
@@ -111,9 +112,7 @@ cgm/
 ├── LICENSE
 ├── Makefile
 ├── README_zh.md
-├── README.md
-├── USAGE_zh.md
-└── USAGE.md
+└── README.md
 ```
 
 ## 前置要求
@@ -176,7 +175,7 @@ sudo chmod +x /usr/local/bin/cgm
 
 ## 用法
 
-完整命令文档见 [USAGE_zh.md](USAGE_zh.md)
+完整命令文档见 [命令参考](https://cgm.yingluan.cc/zh-cn/usage/)
 
 常用命令速查：
 

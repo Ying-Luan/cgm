@@ -13,6 +13,7 @@ keywords = ["gpu", "rust", "scheduler"]
 categories = ["command-line-utilities", "hardware-support"]
 exclude = [
     ".github/",
+    "website/",
     "cliff.toml",
     "dist-workspace.toml",
     "install.sh",
