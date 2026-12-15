@@ -9,6 +9,9 @@
 [![GitHub License](https://img.shields.io/github/license/Ying-Luan/cgm)](LICENSE)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/8853a13a90ac4417b70c544c297655ac)](https://app.codacy.com/gh/Ying-Luan/cgm/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
+[![CI](https://github.com/Ying-Luan/cgm/actions/workflows/ci.yml/badge.svg)](https://github.com/Ying-Luan/cgm/actions/workflows/ci.yml)
+[![Netlify Status](https://api.netlify.com/api/v1/badges/b9789d11-a8a1-41f1-b360-7d34acdff1ab/deploy-status)](https://app.netlify.com/projects/cgm-docs/deploys)
+
 [English](README.md) | [中文](README_zh.md)
 
 [Usage Docs](https://cgm.yingluan.cc/usage/) | [使用文档](https://cgm.yingluan.cc/zh-cn/usage/)
