@@ -1,0 +1,61 @@
+---
+title: Welcome to CGM
+description: CGM 是一个轻量级的 GPU 任务调度器。
+template: splash # Remove or comment out this line to display the site sidebar on this page.
+hero:
+  title: |
+    Welcome to
+    <span
+      class="font-black text-transparent
+        bg-clip-text bg-linear-to-b
+        from-accent-700 to-accent-400
+        dark:from-accent-500 dark:to-accent-200"
+    >
+      CGM
+    </span>
+  tagline: Convenient GPU Manager — 一个轻量级的 GPU 任务调度器。
+  # image:
+  #   file: ../../../assets/houston.webp
+  actions:
+    - text: 命令参考
+      link: /zh-cn/usage/
+      icon: right-arrow
+    - text: 在 GitHub 上查看
+      link: https://github.com/Ying-Luan/cgm
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## 为什么选择 CGM
+
+<CardGrid stagger>
+	<Card title="多用户共享 GPU" icon="server">
+		多用户共享 GPU 资源，自动排队调度
+	</Card>
+	<Card title="自动分配 GPU" icon="random">
+		自动分配空闲 GPU 并设置 `CUDA_VISIBLE_DEVICES`
+	</Card>
+	<Card title="检测外部 GPU 占用" icon="magnifier">
+		自动检测外部 GPU 占用，避免资源冲突
+	</Card>
+	<Card title="保存运行环境" icon="window">
+		保存提交时的环境变量和工作目录，兼容 conda、venv 等环境
+	</Card>
+	<Card title="任务生命周期管理" icon="list-format">
+		任务生命周期管理：提交、取消、删除和查看日志
+	</Card>
+	<Card title="守护进程模式" icon="laptop">
+		支持个人和系统守护进程模式
+	</Card>
+	<Card title="任务依赖" icon="link">
+		支持任务依赖
+	</Card>
+	<Card title="零 GPU 任务" icon="rocket">
+		支持零 GPU 任务
+	</Card>
+	<Card title="持久化配置" icon="database">
+		支持持久化配置默认值
+	</Card>
+</CardGrid>

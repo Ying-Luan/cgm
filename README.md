@@ -11,7 +11,7 @@ A lightweight GPU job scheduler
 
 [English](README.md) | [中文](README_zh.md)
 
-[Usage Docs](USAGE.md) | [使用文档](USAGE_zh.md)
+[Usage Docs](https://cgm.yingluan.cc/usage/) | [使用文档](https://cgm.yingluan.cc/zh-cn/usage/)
 
 [GitHub](https://github.com/Ying-Luan/cgm) | [Gitee](https://gitee.com/ying_luan/cgm)
 
@@ -102,6 +102,7 @@ cgm/
 │   │   ├── job.rs           # Job, JobStatus
 │   │   └── scheduler.rs     # Scheduler type definitions
 │   └── utils.rs             # Shared helper functions
+├── website/
 ├── .gitignore
 ├── Cargo.lock
 ├── Cargo.toml
@@ -111,9 +112,7 @@ cgm/
 ├── LICENSE
 ├── Makefile
 ├── README_zh.md
-├── README.md
-├── USAGE_zh.md
-└── USAGE.md
+└── README.md
 ```
 
 ## Prerequisites
@@ -176,7 +175,7 @@ sudo chmod +x /usr/local/bin/cgm
 
 ## Usage
 
-Full command documentation see [USAGE.md](USAGE.md)
+Full command documentation: [Command Reference](https://cgm.yingluan.cc/usage/)
 
 Quick Reference for Common Commands:
 
