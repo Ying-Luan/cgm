@@ -18,7 +18,7 @@ list:
 	@echo "  check            - Run formatting, lint, and test checks"
 	@echo "  check-ci         - Run CI checks"
 	@echo "  check-mode       - Check if MODE is set to user or system"
-	@echo "  check-completion - # Check whether Bash completion installation is enabled"
+	@echo "  check-completion - Check whether Bash completion installation is enabled"
 	@echo "  build            - Build the release binary"
 	@echo "  check-daemon     - Check if cgm daemon is running"
 	@echo "  install          - Build and install cgm (MODE=user or MODE=system; COMPLETION=0 skips completion)"
