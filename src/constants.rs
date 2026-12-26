@@ -46,6 +46,6 @@ pub(crate) const INSTALL_GUIDE_URL: &str = "https://github.com/Ying-Luan/cgm#ins
 /// Application version.
 pub(crate) const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Version of the socket protocol.
-pub(crate) const PROTOCOL_VERSION: u32 = 2;
+pub(crate) const PROTOCOL_VERSION: u32 = 3;
 /// Database schema version.
 pub(crate) const SCHEMA_VERSION: u32 = 2;
